@@ -34,7 +34,7 @@ export const TEAMS = [
     art: 'planet', start: '18:30', end: '19:10',
     links: { instagram: 'https://instagram.com/cosmos_kaijyudan', youtube: 'https://youtube.com/@cosmos_kaijyudan' },
     parts: { V: ['김예지', '조하경'], G: ['이종민', '정승연'], B: ['박정인', '장준호'], K: ['김예지'], D: ['김재진', '조하경'] },
-    songs: [['후와후와 타임', '방과 후 티타임', '4:18'], ['Super Driver', '히라노 아야', '4:14'], ['Re:Re', '결속밴드', '4:00'], ['1000일간', 'Noa', '3:05'], ['more than words', '히츠지분카쿠', '4:19'], ['Pray', 'tommy heavenly6', '4:11'], ["Don't say lazy", '방과 후 티타임', '4:15'], ['Samurai Heart', 'SPYAIR', '4:12']],
+    songs: [['Re:Re', '결속밴드', '4:00'], ['1000일간', 'Noa', '3:05'], ['Super Driver', '히라노 아야', '4:14'], ['후와후와 타임', '방과 후 티타임', '4:18'], ["Don't say lazy", '방과 후 티타임', '4:15'], ['Samurai Heart', 'SPYAIR', '4:12'], ['Pray', 'tommy heavenly6', '4:11'], ['more than words', '히츠지분카쿠', '4:19']],
     total: '32:34',
   },
   {
