@@ -18,7 +18,7 @@ export const TEAMS = [
   {
     id: 'homura', k: '炎', color: 'var(--t1)', ko: '호무라엔진바스터즈', jp: 'ホムラエンジンバスターズ', en: 'HOMURA ENGINE BUSTERS',
     art: 'flame', start: '17:00', end: '17:40',
-    parts: { V: ['정시엽'], G: ['주성헌', '길민지', '사영준'], B: ['윤태웅'], K: ['정시엽', '사영준'], D: ['김보경'] },
+    parts: { V: ['정시엽'], G: ['주성헌', '길민지', '사영준'], B: ['윤태웅'], K: ['서기연'], D: ['김보경'] },
     songs: [['Orange', 'SPYAIR', '3:55'], ['Inferno', 'Mrs. GREEN APPLE', '3:33'], ['역광', 'Ado', '3:58'], ['Lily', 'LUCK LIFE', '4:24'], ['White Noise', 'Official髭男dism', '4:14'], ['벚꽃만월', 'SPYAIR', '3:39'], ['Chainsaw Blood', 'Vaundy', '3:21'], ['사랑감기에 실려', 'Vaundy', '4:16']],
     total: '31:20',
   },
@@ -41,9 +41,9 @@ export const TEAMS = [
     id: 'seishun', k: '青', color: 'var(--t4)', ko: '청춘철야', jp: '青春徹夜', en: 'SEISHUN TETSUYA',
     art: 'dawn', start: '19:15', end: '19:45',
     links: { instagram: 'https://instagram.com/youthovernight', youtube: 'https://youtube.com/@youthovernight' },
-    parts: { V: ['이세희', '김예나'], G: ['한현규', '설여진', '이세희'], B: ['임도현', '조아연'], K: ['김예나', '설여진'], D: ['이동호'] },
-    songs: [['Rat Dance', '', '2:50'], ['Ugly', '2NE1', '3:50'], ['1999', '양문학', '4:47'], ['너는 록을 듣지 않아', '아이묭', '4:03'], ['잘부탁드립니다', '익스', '3:25'], ['고민중독', 'QWER', '3:13'], ['군청', 'YOASOBI', '4:09'], ['친애하는 소년이여', 'Hump Back', '3:10']],
-    total: '29:27',
+    parts: { V: ['이세희', '김예나'], G: ['한현규', '설여진', '이세희'], B: ['조아연', '임도현'], K: ['김예나', '설여진'], D: ['이동호'] },
+    songs: [['1999', '양문학', '4:47'], ['너는 록을 듣지 않아', '아이묭', '4:03'], ['Ugly', '2NE1', '3:50'], ['잘부탁드립니다', '익스', '3:25'], ['고민중독', 'QWER', '3:13'], ['군청', 'YOASOBI', '4:09'], ['친애하는 소년이여', 'Hump Back', '3:10']],
+    total: '26:37',
   },
 ];
 
