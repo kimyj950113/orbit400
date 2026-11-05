@@ -1,6 +1,6 @@
-import { db, key, validToken, isAdmin, send, publicView, clientIp, PRICE } from './_lib.js';
+import { db, key, validToken, authRole, send, publicView, clientIp, PRICE } from './_lib.js';
 
-// GET  /api/admin            → 전체 주문 목록
+// GET  /api/admin            → 전체 주문 목록 (보기 전용 비밀번호면 티켓 코드는 빼고 전화번호는 가려서)
 // POST /api/admin {token, action}  action: confirm | unconfirm | checkin | uncheck | cancel | restore | reprice | delete
 export default async function handler(req, res) {
   try {
@@ -8,7 +8,8 @@ export default async function handler(req, res) {
     const failKey = `l1220:afail:${clientIp(req)}`;
     const fails = Number(await r.get(failKey)) || 0;
     if (fails >= 10) return send(res, 429, { error: '비밀번호를 너무 많이 틀렸어요. 15분 뒤에 다시 해주세요.' });
-    if (!isAdmin(req)) {
+    const role = authRole(req);
+    if (!role) {
       const n = await r.incr(failKey);
       if (n === 1) await r.expire(failKey, 900);
       return send(res, 401, { error: '비밀번호가 맞지 않아요.' });
@@ -16,13 +17,16 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       const tokens = await r.zrange(key.index, 0, -1, { rev: true });
-      if (!tokens.length) return send(res, 200, { orders: [] });
+      if (!tokens.length) return send(res, 200, { role, orders: [] });
       const rows = await r.mget(...tokens.map(key.order));
-      const orders = tokens.map((t, i) => rows[i] && { ...publicView(rows[i], t), phone: rows[i].phone }).filter(Boolean);
-      return send(res, 200, { orders });
+      const orders = tokens.map((t, i) => rows[i] && (role === 'admin'
+        ? { ...publicView(rows[i], t), phone: rows[i].phone }
+        : { ...publicView(rows[i], `v${i}`), phone: String(rows[i].phone || '').replace(/^(\d{3})\d{3,4}(\d{4})$/, '$1-****-$2') })).filter(Boolean);
+      return send(res, 200, { role, orders });
     }
 
     if (req.method === 'POST') {
+      if (role !== 'admin') return send(res, 403, { error: '보기 전용 비밀번호로는 바꿀 수 없어요.' });
       const { token, action } = typeof req.body === 'object' && req.body ? req.body : {};
       if (!validToken(token)) return send(res, 400, { error: '코드가 올바르지 않아요.' });
       const k = key.order(token);

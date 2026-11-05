@@ -73,6 +73,7 @@ main{padding-block:22px 60px}
 .manual{display:flex;gap:8px;width:100%;max-width:480px}
 .manual input{flex:1;min-width:0;font:inherit;font-size:16px;padding:10px 14px;border:2.5px solid var(--ink);border-radius:999px;background:#fff}
 .sm{font-size:13px;color:var(--ink-2);text-align:center;max-width:480px;margin:0}
+.bar .logo .ro{font-family:var(--f-body);font-size:12px;font-weight:700;background:var(--yellow);color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle}
 </style>
 </head>
 <body>
@@ -91,7 +92,7 @@ const $ = s => document.querySelector(s);
 const app = $('#app');
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
 let PW = ''; try { PW = sessionStorage.getItem('live1220.pw') || ''; } catch {}
-let orders = [], filter = 'all', q = '', tab = 'orders';
+let orders = [], filter = 'all', q = '', tab = 'orders', role = 'admin';
 const S = { pending: ['입금 대기', 'var(--warn)'], paid: ['입금 확인', 'var(--ok)'], checked: ['입장 완료', 'var(--t4)'], canceled: ['취소', 'var(--ink-2)'] };
 const fmt = ms => ms ? new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const phoneFmt = p => p ? p.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : '';
@@ -102,7 +103,7 @@ async function api(method, body) {
   if (r.status === 401) { logout(); throw new Error(j.error); }
   return { ok: r.ok, status: r.status, ...j };
 }
-function logout() { PW = ''; try { sessionStorage.removeItem('live1220.pw'); } catch {} stopCam(); showLogin(); }
+function logout() { PW = ''; role = 'admin'; try { sessionStorage.removeItem('live1220.pw'); } catch {} stopCam(); showLogin(); }
 
 function showLogin(msg = '') {
   $('#tabs').hidden = true;
@@ -111,13 +112,15 @@ function showLogin(msg = '') {
     <div class="err" style="color:var(--bad);font-weight:600">${esc(msg)}</div><button class="btn">들어가기</button></form>`;
   $('#lf').onsubmit = async e => {
     e.preventDefault(); PW = $('#pw').value;
-    try { const j = await api('GET'); if (!j.ok) throw new Error(j.error); try { sessionStorage.setItem('live1220.pw', PW); } catch {} orders = j.orders; start(); }
+    try { const j = await api('GET'); if (!j.ok) throw new Error(j.error); try { sessionStorage.setItem('live1220.pw', PW); } catch {} orders = j.orders; role = j.role || 'admin'; start(); }
     catch (ex) { showLogin(ex.message || '비밀번호가 맞지 않아요.'); }
   };
 }
 
 function start() {
-  $('#tabs').hidden = false;
+  const ro = role !== 'admin';
+  $('#tabs').hidden = ro; if (ro) tab = 'orders';
+  document.querySelector('.bar .logo').innerHTML = ro ? 'ORβIT<b>★</b>VIEW <small class="ro">보기 전용</small>' : 'ORβIT<b>★</b>STAFF';
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); draw(); });
   draw();
   setInterval(async () => { if (tab === 'orders' && !document.hidden) { try { const j = await api('GET'); if (j.ok) { orders = j.orders; drawList(); drawStats(); if (!($('#qn')?.value)) drawQuick(); } } catch {} } }, 20000);
@@ -127,14 +130,15 @@ function draw() {
   stopCam();
   if (tab === 'orders') {
     app.innerHTML = `<div class="stats" id="stats"></div>
-      <form class="quick" id="qf" autocomplete="off"><div class="qh"><label for="qn">빠른 입금 확인</label><small id="qcount"></small></div>
-        <input id="qn" placeholder="입금자명 입력 또는 입금 알림 붙여넣기" enterkeyhint="done"><div class="qm" id="qm"></div></form>
+      ${role !== 'admin' ? '' : `<form class="quick" id="qf" autocomplete="off"><div class="qh"><label for="qn">빠른 입금 확인</label><small id="qcount"></small></div>
+        <input id="qn" placeholder="입금자명 입력 또는 입금 알림 붙여넣기" enterkeyhint="done"><div class="qm" id="qm"></div></form>`}
       <div class="tools"><input id="q" placeholder="이름·입금자·전화번호 검색" value="${esc(q)}" aria-label="검색"><div class="filt" id="filt">
       ${[['all', '전체'], ['pending', '입금 대기'], ['paid', '입금 확인'], ['checked', '입장 완료'], ['canceled', '취소']].map(([k, l]) => `<button data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join('')}</div></div>
       <div class="list" id="list"></div>`;
     $('#q').oninput = e => { q = e.target.value.trim(); drawList(); };
     $('#filt').onclick = e => { const b = e.target.closest('button'); if (!b) return; filter = b.dataset.f; document.querySelectorAll('#filt button').forEach(x => x.setAttribute('aria-pressed', x === b)); drawList(); };
     $('#list').onclick = onAction;
+    if ($('#qf')) {
     $('#qn').oninput = drawQuick;
     $('#qf').onsubmit = e => { e.preventDefault(); const b = $('#qm .best button'); if (b) b.click(); };
     $('#qm').onclick = async e => {
@@ -148,6 +152,7 @@ function draw() {
         $('#qn').value = ''; drawQuick(); drawStats(); drawList(); $('#qn').focus();
       } catch (ex) { toast(ex.message); b.disabled = false; }
     };
+    }
     drawStats(); drawList(); drawQuick();
   } else drawScan();
 }
@@ -179,10 +184,11 @@ function drawList() {
       checked: `<button data-a="uncheck">입장 되돌리기</button>`,
       canceled: `<button data-a="restore">복구</button><button data-a="delete">삭제</button>`,
     }[o.status];
+    const ro = role !== 'admin';
     return `<div class="row" style="--s:${c}" data-t="${esc(o.token)}">
       <div><div class="who"><span class="tag">${l}</span>${esc(o.name)} <small>${o.qty}명 · ${won(o.amount)}</small></div>
-      <div class="meta"><span>입금자 ${esc(o.depositor)}</span><span>${esc(phoneFmt(o.phone))}</span><span>신청 ${fmt(o.createdAt)}</span>${o.checkedInAt ? `<span>입장 ${fmt(o.checkedInAt)}</span>` : ''}<a href="/t/${esc(o.token)}" target="_blank" rel="noopener">티켓 링크</a></div></div>
-      <div class="acts">${acts}</div></div>`;
+      <div class="meta"><span>입금자 ${esc(o.depositor)}</span><span>${esc(phoneFmt(o.phone))}</span><span>신청 ${fmt(o.createdAt)}</span>${o.paidAt ? `<span>입금 확인 ${fmt(o.paidAt)}</span>` : ''}${o.checkedInAt ? `<span>입장 ${fmt(o.checkedInAt)}</span>` : ''}${ro ? '' : `<a href="/t/${esc(o.token)}" target="_blank" rel="noopener">티켓 링크</a>`}</div></div>
+      ${ro ? '' : `<div class="acts">${acts}</div>`}</div>`;
   }).join('');
 }
 
@@ -286,7 +292,7 @@ async function handleCode(text) {
   if (j.ok) setTimeout(() => { if (!res.hidden) next(); }, 2500);
 }
 
-if (PW) api('GET').then(j => { if (j.ok) { orders = j.orders; start(); } else showLogin(); }).catch(() => showLogin());
+if (PW) api('GET').then(j => { if (j.ok) { orders = j.orders; role = j.role || 'admin'; start(); } else showLogin(); }).catch(() => showLogin());
 else showLogin();
 </script>
 </body>

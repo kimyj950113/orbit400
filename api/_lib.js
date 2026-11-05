@@ -32,12 +32,16 @@ export function newToken(len = 20) {
 
 export const validToken = t => typeof t === 'string' && /^[A-Za-z0-9]{12,40}$/.test(t);
 
-export function isAdmin(req) {
-  const want = process.env.ADMIN_PASSWORD || '';
+const same = (got, want) => !!want && got.length === want.length && timingSafeEqual(Buffer.from(got), Buffer.from(want));
+
+// 'admin' = 스태프(모든 작업) · 'viewer' = 보기 전용(목록만) · null = 비밀번호 틀림
+export function authRole(req) {
   const got = String(req.headers['x-admin-key'] || '');
-  if (!want || got.length !== want.length) return false;
-  return timingSafeEqual(Buffer.from(got), Buffer.from(want));
+  if (same(got, process.env.ADMIN_PASSWORD || '')) return 'admin';
+  if (same(got, process.env.VIEWER_PASSWORD || '')) return 'viewer';
+  return null;
 }
+export const isAdmin = req => authRole(req) === 'admin';
 
 export function send(res, status, body) {
   res.setHeader('Cache-Control', 'no-store');
