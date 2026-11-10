@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>ORβIT 400 종이 티켓 시안</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Black+Han+Sans&family=Noto+Sans+JP:wght@900&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="assets/base.css">
+<style>
+/* M형 티켓: 완성 140×70mm, 작업 150×80mm(사방 재단 여유 5mm) */
+@page{size:150mm 80mm;margin:0}
+html,body{margin:0;background:#888}
+body::after{display:none}
+body.print{background:none}
+.sheet{display:flex;flex-direction:column;gap:10mm;padding:10mm;align-items:center}
+body.print .sheet{display:block;padding:0}
+.side{position:relative;width:150mm;height:80mm;overflow:hidden;background:var(--paper);color:var(--ink);break-after:page;page-break-after:always}
+.side:last-child{break-after:auto;page-break-after:auto}
+.side::after{content:"";position:absolute;inset:0;background-image:var(--grain);opacity:.28;mix-blend-mode:multiply;pointer-events:none;z-index:50}
+.cut{position:absolute;inset:0;width:150mm;height:80mm;z-index:60;pointer-events:none;display:none}
+body.guide .cut{display:block}
+
+/* ===== 앞면 ===== */
+.f-dots{position:absolute;inset:0;background-image:radial-gradient(var(--ink) .35mm,transparent .4mm);background-size:2.6mm 2.6mm;opacity:.13;
+  -webkit-mask-image:radial-gradient(70% 90% at 70% 0,#000,transparent 70%);mask-image:radial-gradient(70% 90% at 70% 0,#000,transparent 70%)}
+.f-main{position:absolute;left:13mm;top:11mm}
+.chips{display:flex;gap:1.4mm;font-family:var(--f-dot);font-size:2.7mm;letter-spacing:.08em}
+.chip{border:.45mm solid var(--ink);border-radius:9mm;padding:.5mm 2.2mm;background:var(--paper)}
+.chip.y{background:var(--yellow)}
+.mega{font-family:var(--f-disp);font-size:14mm;line-height:.82;letter-spacing:-.04em;margin-top:3.4mm;text-shadow:1.1mm .75mm 0 var(--red),-.75mm -.5mm 0 var(--blue)}
+.mega .live{display:block;color:transparent;-webkit-text-stroke:.5mm var(--ink);font-size:15.5mm;letter-spacing:.02em;margin-top:1.6mm;text-shadow:none}
+.mega .live i{font-style:normal;color:var(--yellow)}
+.f-sub{margin-top:2.6mm;display:flex;gap:3.6mm;font-family:var(--f-ko);font-size:4mm;line-height:1}
+.f-sub small{font-family:var(--f-dot);font-size:2.1mm;color:var(--ink-2);letter-spacing:.12em;margin-right:1mm;vertical-align:.4mm}
+
+.disc-wrap{position:absolute;left:67mm;top:8mm;width:37mm;height:37mm}
+.disc{position:absolute;inset:0;border-radius:50%;border:.5mm solid var(--ink);transform:rotate(-12deg);
+  background:radial-gradient(circle,var(--paper) 0 7%,var(--ink) 7.4% 8.8%,transparent 9.2%),repeating-radial-gradient(circle,transparent 0 .7mm,rgba(20,19,28,.13) .7mm .82mm),
+  conic-gradient(var(--t1) 0 25%,var(--t2) 0 50%,var(--t3) 0 75%,var(--t4) 0);box-shadow:1.4mm 1.4mm 0 var(--ink)}
+.disc::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 30deg,transparent,rgba(255,255,255,.55) 8%,transparent 16%,transparent 50%,rgba(255,255,255,.4) 58%,transparent 66%)}
+.kj{position:absolute;left:50%;top:50%;font-family:var(--f-disp);font-size:6mm;line-height:1;color:var(--paper);-webkit-text-stroke:.35mm var(--ink);paint-order:stroke fill}
+.stk{position:absolute;display:grid;place-items:center;text-align:center;border:.5mm solid var(--ink);border-radius:50%;font-family:var(--f-disp);line-height:1;box-shadow:.7mm .7mm 0 var(--ink)}
+.stk.bands{width:13mm;height:13mm;left:-4mm;top:-2mm;background:var(--red);color:var(--paper);font-size:2.05mm;white-space:nowrap;transform:rotate(-14deg)}
+.stk.price{width:14.5mm;height:14.5mm;right:-1.5mm;bottom:-3mm;background:var(--yellow);font-size:2.55mm;transform:rotate(12deg)}
+.stk.price small{display:block;font-family:var(--f-dot);font-size:1.5mm;margin-top:.8mm;letter-spacing:.08em}
+
+.tape{position:absolute;left:-4mm;width:116mm;white-space:nowrap;overflow:hidden;border-block:.4mm solid var(--ink);font-family:var(--f-disp);font-size:2.9mm;padding:1mm 0;line-height:1.1}
+.tape.a{top:52.5mm;background:var(--yellow);transform:rotate(-1.6deg)}
+.f-venue{position:absolute;left:13mm;top:61mm;width:92mm;font-size:2.35mm;line-height:1.4}
+.f-venue b{font-family:var(--f-ko);font-weight:400;font-size:3.3mm;margin-right:1.6mm}
+.f-venue span{color:var(--ink-2)}
+
+/* 스텁(오른쪽 떼는 쪽) */
+.stub{position:absolute;left:110mm;top:0;right:0;bottom:0;background:var(--ink);color:var(--paper)}
+.perf{position:absolute;left:110mm;top:0;bottom:0;width:0;border-left:.35mm dashed var(--paper);z-index:2}
+.stub-in{position:absolute;left:3.2mm;top:10.5mm;bottom:10mm;width:24.5mm;display:flex;flex-direction:column;justify-content:space-between}
+.adm{font-family:var(--f-disp);font-size:5.4mm;line-height:.95;letter-spacing:-.02em}
+.adm em{font-style:normal;color:var(--yellow)}
+.stub .dot{font-family:var(--f-dot);font-size:2.1mm;letter-spacing:.1em;opacity:.8}
+.stub-row{border-top:.3mm solid rgba(238,240,246,.35);padding-top:1.2mm}
+.stub-row b{display:block;font-family:var(--f-ko);font-weight:400;font-size:3.6mm;margin-top:.4mm;line-height:1.1}
+.no{font-family:var(--f-dot);font-size:2.4mm;letter-spacing:.06em;border-bottom:.3mm solid var(--paper);padding-bottom:.6mm}
+.no span{display:inline-block;width:12mm}
+
+/* ===== 뒷면 ===== */
+.b-head{position:absolute;left:13mm;right:13mm;top:9.5mm;display:flex;align-items:flex-end;justify-content:space-between;border-bottom:.5mm solid var(--ink);padding-bottom:1.2mm}
+.b-head h2{margin:0;font-family:var(--f-disp);font-weight:400;font-size:6mm;line-height:1;letter-spacing:-.02em}
+.b-head h2 small{font-family:var(--f-dot);font-size:2.4mm;letter-spacing:.12em;margin-left:1.6mm;color:var(--ink-2)}
+.b-head .r{font-family:var(--f-dot);font-size:2.3mm;letter-spacing:.1em;text-align:right;line-height:1.3}
+.cols{position:absolute;left:13mm;right:13mm;top:20mm;display:grid;grid-template-columns:repeat(4,1fr);gap:2.2mm}
+.col{border:.4mm solid var(--ink);background:var(--paper);box-shadow:.7mm .7mm 0 var(--ink);height:39mm;display:flex;flex-direction:column}
+.col-h{background:var(--c);color:#fff;padding:1.1mm 1.4mm 1mm;border-bottom:.4mm solid var(--ink);position:relative}
+.col-h .t{font-family:var(--f-dot);font-size:1.9mm;letter-spacing:.06em;opacity:.95}
+.col-h .n{font-family:var(--f-ko);font-size:3.05mm;line-height:1.1;margin-top:.3mm;white-space:nowrap;letter-spacing:-.02em}
+.col-h .k{position:absolute;right:1mm;top:.7mm;font-family:var(--f-disp);font-size:4.6mm;line-height:1;color:#fff;-webkit-text-stroke:.25mm var(--ink);paint-order:stroke fill}
+.mem{padding:1.2mm 1.3mm;display:grid;gap:.9mm;align-content:start;flex:1}
+.mem .row{display:grid;grid-template-columns:3.3mm 1fr;gap:1mm;align-items:start}
+.mem .p{font-family:var(--f-dot);font-size:1.8mm;line-height:1;border:.25mm solid var(--ink);border-radius:.6mm;text-align:center;padding:.45mm 0 .35mm;margin-top:.1mm}
+.mem .nm{font-size:2.35mm;font-weight:600;line-height:1.3;letter-spacing:-.02em}
+.mem .nm i{font-style:normal;color:var(--ink-2);font-weight:400;margin:0 .4mm}
+.col-f{border-top:.25mm dashed var(--ink-2);margin:0 1.3mm;padding:.8mm 0 1mm;font-family:var(--f-dot);font-size:1.8mm;letter-spacing:.06em;color:var(--ink-2);display:flex;justify-content:space-between}
+.b-foot{position:absolute;left:13mm;right:13mm;top:63.5mm;display:flex;justify-content:space-between;align-items:center;font-size:2.2mm;line-height:1.3}
+.b-foot .dot{font-family:var(--f-dot);letter-spacing:.08em}
+.b-foot b{font-family:var(--f-disp);font-weight:400;font-size:2.8mm}
+</style></head>
+<body>
+<div class="sheet">
+  <!-- 앞면 -->
+  <section class="side front">
+    <div class="f-dots"></div>
+    <div class="f-main">
+      <div class="chips"><span class="chip y" id="fDate"></span><span class="chip" id="fTime"></span></div>
+      <div class="mega">ORβIT<span class="live">400<i>!</i></span></div>
+    </div>
+    <div class="disc-wrap">
+      <div class="disc" id="disc"></div>
+      <div class="stk bands"><span>4 BANDS<br>LIVE</span></div>
+      <div class="stk price"><span id="fPrice"></span></div>
+    </div>
+    <div class="tape a" id="tape"></div>
+    <div class="f-venue" id="fVenue"></div>
+    <div class="stub">
+      <div class="stub-in">
+        <div class="adm">ADMIT<br><em>ONE</em></div>
+        <div class="stub-row"><span class="dot">DATE</span><b id="sDate"></b></div>
+        <div class="stub-row"><span class="dot">PLACE</span><b id="sPlace"></b></div>
+        <div class="no">No.<span></span></div>
+      </div>
+    </div>
+    <div class="perf"></div>
+  </section>
+
+  <!-- 뒷면 -->
+  <section class="side back">
+    <div class="b-head">
+      <h2>LINE UP<small>出演 · 출연진</small></h2>
+      <div class="r" id="bHeadR"></div>
+    </div>
+    <div class="cols" id="cols"></div>
+    <div class="b-foot" id="bFoot"></div>
+  </section>
+</div>
+
+<script type="module">
+import { EVENT, TEAMS, esc } from './assets/data.js';
+const q = new URLSearchParams(location.search);
+if (q.has('print')) document.body.classList.add('print');
+if (q.has('guide')) document.body.classList.add('guide');
+const $ = s => document.querySelector(s);
+
+/* 앞면 */
+$('#fDate').textContent = `${EVENT.date} ${EVENT.dow}`;
+$('#fTime').textContent = `START ${EVENT.start}`;
+$('#fPrice').innerHTML = `₩${EVENT.price.toLocaleString('en-US')}<small>ADMISSION</small>`;
+const names = TEAMS.map(t => t.ko).join(' ★ ');
+$('#tape').textContent = ` ★ ${names} ★ ${TEAMS.map(t => t.jp).join(' ★ ')} ★ ${names}`;
+$('#fVenue').innerHTML = `<b>${esc(EVENT.venue)}</b><span>${esc(EVENT.address)}</span>`;
+$('#sDate').innerHTML = `${EVENT.date.slice(5)} ${EVENT.dow}<br>${EVENT.start}`;
+$('#sPlace').textContent = EVENT.venue;
+$('#disc').innerHTML = TEAMS.map((t, i) => {
+  const a = (i * 90 + 45) * Math.PI / 180, r = 12.5;
+  return `<span class="kj" style="transform:translate(calc(-50% + ${(Math.sin(a) * r).toFixed(2)}mm),calc(-50% + ${(-Math.cos(a) * r).toFixed(2)}mm)) rotate(12deg)">${t.k}</span>`;
+}).join('');
+
+/* 뒷면 */
+const songs = TEAMS.reduce((n, t) => n + t.songs.length, 0);
+$('#bHeadR').innerHTML = `${TEAMS.length} BANDS · ${songs} SONGS<br>${EVENT.date} ${EVENT.dow}`;
+$('#cols').innerHTML = TEAMS.map(t => `
+  <div class="col" style="--c:${t.color}">
+    <div class="col-h"><div class="t">${t.start}–${t.end}</div><div class="n">${esc(t.ko)}</div><span class="k">${t.k}</span></div>
+    <div class="mem">${Object.entries(t.parts).map(([p, ns]) =>
+      `<div class="row"><span class="p">${p}</span><span class="nm">${ns.map(esc).join('<i>·</i>')}</span></div>`).join('')}</div>
+    <div class="col-f"><span>${t.songs.length} SONGS</span><span>${t.total}</span></div>
+  </div>`).join('');
+$('#bFoot').innerHTML = `<span><b>THANK YOU FOR COMING!</b></span><span class="dot">${EVENT.url.replace('https://', '')}</span>`;
+
+/* 칼선 가이드(대략) — 업체 템플릿으로 최종 확인. 파랑=칼선, 빨강 점선=글자 안전선 */
+const cut = () => {
+  const L = 5, T = 5, R = 145, B = 75, rc = 3.6, n = 8, rn = 1.5;
+  const edge = (x, y0, y1, sweep) => {
+    const s = Math.sign(y1 - y0), step = (y1 - y0) / n; let d = '';
+    for (let i = 0; i < n; i++) {
+      const c = y0 + step * (i + .5);
+      d += `L${x} ${c - rn * s} A${rn} ${rn} 0 0 ${sweep} ${x} ${c + rn * s} `;
+    }
+    return d + `L${x} ${y1} `;
+  };
+  let d = `M${L + rc} ${T} L${R - rc} ${T} A${rc} ${rc} 0 0 0 ${R} ${T + rc} `;
+  d += edge(R, T + rc, B - rc, 0);
+  d += `A${rc} ${rc} 0 0 0 ${R - rc} ${B} L${L + rc} ${B} A${rc} ${rc} 0 0 0 ${L} ${B - rc} `;
+  d += edge(L, B - rc, T + rc, 0);
+  d += `A${rc} ${rc} 0 0 0 ${L + rc} ${T} Z`;
+  return `<svg class="cut" viewBox="0 0 150 80"><path d="${d}" fill="none" stroke="#0a7cff" stroke-width=".35"/>
+    <rect x="11" y="9" width="128" height="62" fill="none" stroke="#ff2d46" stroke-width=".25" stroke-dasharray="1 .8"/></svg>`;
+};
+document.querySelectorAll('.side').forEach(s => s.insertAdjacentHTML('beforeend', cut()));
+</script>
+</body></html>

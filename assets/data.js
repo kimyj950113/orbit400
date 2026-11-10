@@ -41,7 +41,7 @@ export const TEAMS = [
     id: 'seishun', k: '青', color: 'var(--t4)', ko: '청춘철야', jp: '青春徹夜', en: 'SEISHUN TETSUYA',
     art: 'dawn', start: '19:15', end: '19:45',
     links: { instagram: 'https://instagram.com/youthovernight', youtube: 'https://youtube.com/@youthovernight' },
-    parts: { V: ['이세희', '김예나'], G: ['한현규', '설여진', '이세희'], B: ['조아연', '임도현'], K: ['김예나', '설여진'], D: ['이동호'] },
+    parts: { V: ['이세희', '김예나'], G: ['한현규', '설여진', '이세희'], B: ['조아연'], K: ['김예나', '설여진'], D: ['이동호'] },
     songs: [['1999', '양문학', '4:47'], ['너는 록을 듣지 않아', '아이묭', '4:03'], ['Ugly', '2NE1', '3:50'], ['잘부탁드립니다', '익스', '3:25'], ['고민중독', 'QWER', '3:13'], ['군청', 'YOASOBI', '4:09'], ['친애하는 소년이여', 'Hump Back', '3:10']],
     total: '26:37',
   },
