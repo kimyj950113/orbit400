@@ -117,7 +117,7 @@ dialog.liner::backdrop{background:rgba(20,19,28,.6);backdrop-filter:blur(3px)}
 .liner-art canvas{position:absolute;inset:0;width:100%;height:100%}
 .liner-art .k{position:absolute;left:18px;bottom:6px;font-family:var(--f-disp);font-size:clamp(110px,16vw,200px);line-height:1;color:var(--paper);-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;text-shadow:6px 6px 0 var(--ink)}
 .liner-body{padding:26px 26px 30px;display:grid;gap:22px;min-width:0}
-.liner-body .x{position:absolute;top:10px;right:10px;width:42px;height:42px;border-radius:50%;border:2.5px solid var(--ink);background:var(--paper);font-size:20px;cursor:pointer;z-index:2}
+.liner>.x{position:sticky;top:10px;display:block;margin:10px 10px -52px auto;width:42px;height:42px;box-shadow:3px 3px 0 var(--ink);border-radius:50%;border:2.5px solid var(--ink);background:var(--paper);font-size:20px;cursor:pointer;z-index:2}
 .lh .no{font-family:var(--f-dot);font-size:13px;letter-spacing:.16em;color:var(--c)}
 .lh h3{font-family:var(--f-ko);font-size:clamp(34px,5vw,54px);line-height:1;margin:6px 0 8px}
 .lh .jp{font-family:var(--f-disp);font-size:14px;letter-spacing:.14em;background:var(--ink);color:var(--paper);display:inline-block;padding:4px 10px;transform:skewX(-10deg)}
@@ -433,10 +433,10 @@ function openLiner(i) {
   const t = TEAMS[i];
   liner.style.setProperty('--c', t.color);
   liner.innerHTML = `
+    <button class="x" type="button" aria-label="닫기">✕</button>
     <div class="liner-in">
       <div class="liner-art"><canvas data-art="${t.art}" aria-hidden="true"></canvas><span class="k" aria-hidden="true">${t.k}</span></div>
       <div class="liner-body" style="position:relative">
-        <button class="x" type="button" aria-label="닫기">✕</button>
         <div class="lh"><div class="no">TEAM 0${i + 1} · ${t.start}–${t.end}</div><h3 id="linerTitle">${esc(t.ko)}</h3><span class="jp">${esc(t.jp)}</span></div>
         ${t.links ? `<div class="sns">${t.links.instagram ? `<a href="${t.links.instagram}" target="_blank" rel="noopener">${IG}Instagram</a>` : ''}${t.links.youtube ? `<a href="${t.links.youtube}" target="_blank" rel="noopener">${YT}YouTube</a>` : ''}</div>` : ''}
         <div><p class="lbl"><span>MEMBERS</span></p><ul class="parts">${Object.entries(t.parts).map(([p, ns]) =>
@@ -447,6 +447,7 @@ function openLiner(i) {
     </div>`;
   liner.querySelector('.x').onclick = () => liner.close();
   liner.showModal();
+  liner.scrollTop = 0;
   mountArt(liner.querySelector('canvas'), t.art);
 }
 $('#lineupGrid').addEventListener('click', e => { const j = e.target.closest('.jacket'); if (j) openLiner(+j.dataset.i); });
