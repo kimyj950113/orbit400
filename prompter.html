@@ -58,6 +58,8 @@ details li{margin:4px 0}
 #cur div+div{margin-top:.18em}
 #cur.title{color:var(--yellow)}
 #next{margin-top:4vh;padding-top:3vh;border-top:1px dashed var(--line);font-size:calc(var(--fs)*.5);font-weight:600;line-height:1.35;color:var(--dim);white-space:pre-wrap;word-break:keep-all;max-height:22vh;overflow:hidden}
+#next.ready{color:var(--fg);font-size:calc(var(--fs)*.8);font-weight:800;max-height:none;border-top-style:solid}
+#cur.title{font-size:calc(var(--fs)*.6)}
 #bar{height:5px;background:var(--line)}
 #bar b{display:block;height:100%;background:var(--red);width:0}
 #flash{position:fixed;inset:0;border:6px solid var(--yellow);pointer-events:none;opacity:0;transition:opacity .35s}
@@ -68,7 +70,7 @@ details li{margin:4px 0}
 
 <section id="edit">
   <h1>가사 프롬프터</h1>
-  <p>에어팟을 연결하고 <b>시작</b>을 누르세요. 곡 제목 화면에서 <b>전주가 시작될 때 한 번</b> 누르면 원곡 박자대로 절마다 자동으로 넘어가고, 곡이 끝나면 다음 곡 제목에서 기다려요.</p>
+  <p>에어팟을 연결하고 <b>시작</b>을 누르세요. 곡 제목 화면에서 <b>첫 가사를 부르기 시작할 때 한 번</b> 누르면 그때부터 원곡 박자대로 절마다 자동으로 넘어가고, 곡이 끝나면 다음 곡 제목에서 기다려요.</p>
   <div id="songs"></div>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <details>
@@ -192,6 +194,7 @@ function render(){
   $('cur').textContent = '';
   for (const l of p.text.split(String.fromCharCode(10))) { const d = document.createElement('div'); d.textContent = l; $('cur').append(d); }
   $('cur').classList.toggle('title', !!p.title);
+  $('next').classList.toggle('ready', !!p.title);
   $('next').textContent = n ? (n.title ? '▶ ' + n.text : n.text) : '— 끝 —';
   $('song').textContent = p.song || '';
   $('pos').textContent = `${idx + 1} / ${pages.length}`;
@@ -224,7 +227,7 @@ function step(d, fromRemote){
     if (n) {
       go(idx + 1);
       if (n.title) running = false;
-      else if (auto && n.t != null) setSongTime(p.title ? 0 : Math.max(0, n.t - 0.5));
+      else if (auto && n.t != null) setSongTime(p.title ? n.t : Math.max(0, n.t - 0.5));   // 제목에서 누름 = 지금 첫 가사가 들어간다
     }
   } else if (idx > 0) {
     go(idx - 1);
@@ -239,7 +242,7 @@ function step(d, fromRemote){
 function tick(){
   if (!armed) return;
   const p = pages[idx], n = pages[idx + 1], w = $('wait'), bar = $('bar').firstElementChild;
-  if (p.title) { w.textContent = auto && n && n.t != null ? '전주 시작에 맞춰 누르세요' : ''; bar.style.width = '0'; return; }
+  if (p.title) { w.textContent = auto && n && n.t != null ? '첫 가사 들어갈 때 누르세요' : ''; bar.style.width = '0'; return; }
   if (!auto || !running || p.t == null) { w.textContent = ''; bar.style.width = ((idx + 1) / pages.length * 100) + '%'; return; }
   const st = songTime();
   if (n && !n.title && n.s != null && st >= n.s) { go(idx + 1); return tick(); }
