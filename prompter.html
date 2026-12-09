@@ -30,6 +30,15 @@ button.pri{background:var(--yellow);color:#14131c;border-color:var(--yellow);fon
 #songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:18px 0}
 #songs button{text-align:left;font-size:18px;font-weight:700;padding:16px}
 #songs button small{display:block;color:var(--dim);font-weight:500;font-size:13px;margin-top:3px}
+#modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 4px}
+#modes>b{grid-column:1/-1;font-size:15px;color:#a9a9bb}
+#modes label{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer}
+#modes input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
+#modes small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+#bpms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
+#bpms label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#d5d5e2}
+#bpms small{color:var(--dim)}
+#bpms input{font:inherit;font-size:20px;font-weight:700;background:#12121a;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:9px 11px;width:100%}
 #start{font-size:20px;padding:16px 30px}
 #count{color:var(--dim);font-size:14px}
 details{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;color:#a9a9bb;font-size:15px;line-height:1.7}
@@ -44,9 +53,8 @@ details li{margin:4px 0}
 #top .sp{flex:1}
 #wait{color:var(--yellow);font-weight:800;font-size:18px;white-space:nowrap}
 #rate{color:var(--dim);min-width:44px;text-align:center}
-#auto.off{color:var(--dim)}
-#listen.on{border-color:var(--ok);color:var(--ok)}
-#rate{min-width:88px}
+#modeTxt{color:var(--dim);white-space:nowrap}
+#rate{min-width:0;color:var(--fg);font-weight:700;white-space:nowrap}
 #top button{padding:8px 13px;font-size:15px}
 #remote{display:flex;align-items:center;gap:6px;color:var(--dim);white-space:nowrap}
 #remote i{width:10px;height:10px;border-radius:50%;background:var(--dim)}
@@ -72,6 +80,13 @@ details li{margin:4px 0}
   <h1>가사 프롬프터</h1>
   <p>에어팟을 연결하고 <b>시작</b>을 누르세요. 곡 제목 화면에서 <b>첫 가사를 부르기 시작할 때 한 번</b> 누르면 그때부터 원곡 박자대로 절마다 자동으로 넘어가고, 곡이 끝나면 다음 곡 제목에서 기다려요.</p>
   <div id="songs"></div>
+  <div id="modes">
+    <b>넘기는 방식</b>
+    <label><input type="radio" name="mode" value="listen"><span><b>박자 듣고 진행</b><small>마이크로 드럼 박자를 재서 속도를 따라가요</small></span></label>
+    <label><input type="radio" name="mode" value="bpm"><span><b>BPM 정해서 진행</b><small>곡마다 정한 BPM대로 넘어가요</small></span></label>
+    <label><input type="radio" name="mode" value="manual"><span><b>전부 수동</b><small>누를 때만 넘어가요</small></span></label>
+  </div>
+  <div id="bpms" hidden></div>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <details>
     <summary>가사 편집</summary>
@@ -96,8 +111,8 @@ details li{margin:4px 0}
   <details>
     <summary>넘기는 방법</summary>
     <ul>
-      <li><b>누르면 항상 다음 장</b>으로 넘어가고, 그 장 첫 줄에 시계가 다시 맞춰져요. 자동이 밀렸을 때 다음 절 첫 줄 직전에 한 번 누르면 돼요. 상단 − / +는 곡 속도(원곡 대비)예요.</li>
-      <li><b>박자 듣기</b>: 켜면 아이패드 마이크로 드럼 박자를 재서 곡 속도를 자동으로 따라가요. 상단에 <code>♩190 95%</code>처럼 잰 BPM과 속도가 보여요. 위치(몇 절인지)는 못 맞추니, 구성이 달라졌을 땐 한 번 눌러 주세요.</li>
+      <li><b>누르면 항상 다음 장</b>으로 넘어가고, 그 장 첫 줄에 시계가 다시 맞춰져요. 자동이 밀렸을 때 다음 절 첫 줄 직전에 한 번 누르면 돼요. 'BPM 정해서 진행'일 땐 상단 − / +로 1 BPM씩 바꿀 수 있어요.</li>
+      <li><b>박자 듣고 진행</b>: 아이패드 마이크로 드럼 박자를 재서 곡 속도를 따라가요. 상단에 <code>♩190 · 95%</code>처럼 잰 BPM과 속도가 보여요. 위치(몇 절인지)는 못 맞추니, 구성이 달라졌을 땐 한 번 눌러 주세요.</li>
       <li><b>에어팟</b>: 한 번 또는 두 번 누르면 다음, 세 번 누르면 이전. 에어팟이 이 기기에 연결된 상태에서 '시작'을 눌러야 해요.</li>
       <li><b>화면</b>: 오른쪽을 누르면 다음, 왼쪽 1/4을 누르면 이전.</li>
       <li><b>키보드·블루투스 페달</b>: → / 스페이스 / PageDown은 다음, ← / PageUp은 이전.</li>
@@ -110,7 +125,7 @@ details li{margin:4px 0}
 <section id="stage" hidden>
   <div id="top">
     <span id="song"></span><span id="pos"></span><span id="wait"></span><span class="sp"></span>
-    <button id="listen">박자 듣기</button><button id="auto">자동 켬</button><button id="slow" aria-label="느리게">−</button><span id="rate">100%</span><button id="fast" aria-label="빠르게">+</button>
+    <span id="modeTxt"></span><button id="slow" aria-label="느리게">−</button><span id="rate"></span><button id="fast" aria-label="빠르게">+</button>
     <span id="remote"><i></i><span id="remoteTxt">리모컨 대기</span></span>
     <button id="smaller" aria-label="글씨 작게">가−</button>
     <button id="bigger" aria-label="글씨 크게">가+</button>
@@ -127,6 +142,8 @@ const $ = id => document.getElementById(id);
 const KEY = 'prompter.v3';
 const BASE = window.LYRICS || '';
 const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+let mode = saved.mode || 'listen', auto = mode !== 'manual';
+const bpms = saved.bpms || {};        // 'BPM 정해서 진행'에서 곡별로 정한 BPM
 let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
 $('src').value = saved.text != null ? saved.text : BASE;
@@ -171,7 +188,7 @@ function parse(text){
   flush();
   return out;
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value === BASE ? null : $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value, auto, rates, listening })); }
+function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value === BASE ? null : $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value, mode, bpms })); }
 function updateCount(){
   const p = parse($('src').value), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
@@ -184,6 +201,16 @@ function updateCount(){
     b.addEventListener('click', () => start(i));
     box.append(b);
   });
+  const bb = $('bpms'); bb.hidden = mode !== 'bpm'; bb.textContent = '';
+  for (const x of p) {
+    if (!x.title || !x.bpm) continue;
+    const l = document.createElement('label'), i = document.createElement('input'), sm = document.createElement('small');
+    const orig = Math.round(x.bpm);
+    i.type = 'number'; i.inputMode = 'numeric'; i.min = 40; i.max = 300; i.value = bpms[x.text] || orig;
+    sm.textContent = '원곡 ' + orig + ' BPM';
+    i.addEventListener('change', () => { const v = +i.value; if (v >= 40 && v <= 300) bpms[x.text] = v; else { delete bpms[x.text]; i.value = orig; } save(); });
+    l.append(x.text, i, sm); bb.append(l);
+  }
 }
 $('src').addEventListener('input', () => { updateCount(); save(); });
 for (const id of ['hide', 'per']) $(id).addEventListener('change', () => { updateCount(); save(); });
@@ -209,11 +236,10 @@ function fit(){
 }
 /* 자동 넘김: 곡 제목 화면에서 누르면 곡 시계가 0초부터 돌고, 장마다 정해진 시각에 넘어간다.
    도중에 누르면 그 순간을 기준으로 시계를 다시 맞춘다. */
-let t0 = 0, running = false, rate = 1, auto = saved.auto !== false;
-const rates = saved.rates || {};
+let t0 = 0, running = false, rate = 1;
 const songTime = () => (performance.now() - t0) / 1000 * rate;
 function setSongTime(x){ t0 = performance.now() - x / rate * 1000; running = true; }
-function loadRate(){ const r = rates[pages[idx].song] || 1; if (r !== rate && mic) mic.reset(); rate = r; showRate(); }
+function loadRate(){ const p = pages[idx]; if (mic) mic.reset(); rate = mode === 'bpm' && p.bpm && bpms[p.song] ? bpms[p.song] / p.bpm : 1; showRate(); }
 function go(i){ idx = i; loadRate(); render(); save(); }
 let lastStep = 0;
 function step(d, fromRemote){
@@ -252,12 +278,12 @@ function tick(){
   bar.style.width = Math.max(0, Math.min(100, (st - from) / (to - from) * 100)) + '%';
 }
 setInterval(tick, 100);
-function setRate(d){
-  const st = songTime(); rate = Math.max(0.8, Math.min(1.2, Math.round((rate + d) * 100) / 100));
-  rates[pages[idx].song] = rate; if (running) setSongTime(st);
-  showRate(); save();
+function setRate(d){            // 'BPM 설정' 모드에서 무대 화면의 − / + : 1 BPM씩
+  const p = pages[idx]; if (mode !== 'bpm' || !p.bpm) return;
+  const st = songTime(), v = Math.max(40, Math.min(300, Math.round(p.bpm * rate) + d));
+  bpms[p.song] = v; rate = v / p.bpm; if (running) setSongTime(st);
+  showRate(); save(); updateCount();
 }
-function setAuto(v){ auto = v; if (!v) running = false; $('auto').textContent = v ? '자동 켬' : '자동 끔'; $('auto').classList.toggle('off', !v); save(); tick(); }
 
 /* 박자 듣기: 마이크로 드럼 박자를 재서(원곡 BPM의 ±12% 안에서) 곡 속도를 따라간다 */
 let mic = null, quietUntil = 0, liveBpm = 0;
@@ -306,7 +332,7 @@ async function listenStart(){
       hist.push(bestR); if (hist.length > 5) hist.shift();
       const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
       liveBpm = ref * med;
-      if (auto && running && hist.length >= 3) { const st = songTime(); rate += (med - rate) * 0.5; rates[p.song] = rate; setSongTime(st); }
+      if (mode === 'listen' && running && hist.length >= 3) { const st = songTime(); rate += (med - rate) * 0.5; setSongTime(st); }
       showRate();
     }
     src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
@@ -315,12 +341,15 @@ async function listenStart(){
   } catch (e) { mic = null; return false; }
 }
 function listenStop(){ if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close().catch(() => {}); mic = null; liveBpm = 0; }
-function showRate(){ $('rate').textContent = (mic && liveBpm ? '♩' + Math.round(liveBpm) + ' ' : '') + Math.round(rate * 100) + '%'; }
-async function setListen(v){
-  if (v) v = await listenStart(); else listenStop();
-  listening = v; $('listen').textContent = v ? '박자 듣는 중' : '박자 듣기'; $('listen').classList.toggle('on', v); showRate(); save();
+const MODES = { listen: '박자 듣는 중', bpm: 'BPM 설정', manual: '수동' };
+function showRate(){
+  const p = pages[idx] || {}, ref = p.bpm, bpmMode = mode === 'bpm' && !!ref;
+  $('slow').hidden = $('fast').hidden = !bpmMode;
+  $('modeTxt').textContent = mode === 'listen' && !mic ? '마이크 꺼짐 · 원곡 속도' : MODES[mode];
+  $('rate').textContent = mode === 'manual' || !ref ? '' : mode === 'bpm' ? '♩' + Math.round(ref * rate)
+    : (liveBpm ? '♩' + Math.round(liveBpm) + ' · ' : '') + Math.round(rate * 100) + '%';
 }
-let listening = false;
+async function setListen(v){ if (v) await listenStart(); else listenStop(); showRate(); }
 
 /* 에어팟 등 미디어 버튼: 무음 오디오를 재생해 이 페이지를 '지금 재생 중'으로 만들고 신호를 가로챈다 */
 let audio = null, remoteTimer = 0;
@@ -373,7 +402,7 @@ function start(from){
   armed = true; running = false; loadRate();
   $('edit').hidden = true; $('stage').hidden = false;
   armRemote(); keepAwake(); render(); save();
-  if (saved.listening) setListen(true);
+  setListen(mode === 'listen');
 }
 $('start').addEventListener('click', () => start(0));
 $('reset').addEventListener('click', () => { if (confirm('고친 가사를 지우고 기본 가사로 되돌릴까요?')) { $('src').value = BASE; $('hide').checked = false; $('per').value = '0'; updateCount(); save(); } });
@@ -382,11 +411,12 @@ $('exit').addEventListener('click', e => {
   armed = false; running = false; listenStop(); if (audio) audio.pause(); if (wake) { wake.release().catch(() => {}); wake = null; }
   $('stage').hidden = true; $('edit').hidden = false;
 });
-$('listen').addEventListener('click', e => { e.stopPropagation(); setListen(!listening); });
-$('auto').addEventListener('click', e => { e.stopPropagation(); setAuto(!auto); });
-$('slow').addEventListener('click', e => { e.stopPropagation(); setRate(-0.01); });
-$('fast').addEventListener('click', e => { e.stopPropagation(); setRate(0.01); });
-setAuto(auto);
+$('slow').addEventListener('click', e => { e.stopPropagation(); setRate(-1); });
+$('fast').addEventListener('click', e => { e.stopPropagation(); setRate(1); });
+for (const r of document.querySelectorAll('input[name=mode]')) {
+  r.checked = r.value === mode;
+  r.addEventListener('change', () => { mode = r.value; auto = mode !== 'manual'; updateCount(); save(); });
+}
 $('bigger').addEventListener('click', e => { e.stopPropagation(); fs = Math.min(160, fs + 6); render(); save(); });
 $('smaller').addEventListener('click', e => { e.stopPropagation(); fs = Math.max(24, fs - 6); render(); save(); });
 $('view').addEventListener('click', e => step(e.clientX < innerWidth / 4 ? -1 : 1));
