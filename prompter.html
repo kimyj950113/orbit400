@@ -45,6 +45,8 @@ details li{margin:4px 0}
 #wait{color:var(--yellow);font-weight:800;font-size:18px;white-space:nowrap}
 #rate{color:var(--dim);min-width:44px;text-align:center}
 #auto.off{color:var(--dim)}
+#listen.on{border-color:var(--ok);color:var(--ok)}
+#rate{min-width:88px}
 #top button{padding:8px 13px;font-size:15px}
 #remote{display:flex;align-items:center;gap:6px;color:var(--dim);white-space:nowrap}
 #remote i{width:10px;height:10px;border-radius:50%;background:var(--dim)}
@@ -93,6 +95,7 @@ details li{margin:4px 0}
     <summary>넘기는 방법</summary>
     <ul>
       <li><b>자동이 밀리거나 앞서면</b>: 그 절 첫 줄을 부르기 직전에 '다음'을 한 번 누르면 거기에 다시 맞춰져요. 상단 − / +는 곡 속도(원곡 대비)예요.</li>
+      <li><b>박자 듣기</b>: 켜면 아이패드 마이크로 드럼 박자를 재서 곡 속도를 자동으로 따라가요. 상단에 <code>♩190 95%</code>처럼 잰 BPM과 속도가 보여요. 위치(몇 절인지)는 못 맞추니, 구성이 달라졌을 땐 한 번 눌러 주세요.</li>
       <li><b>에어팟</b>: 한 번 또는 두 번 누르면 다음, 세 번 누르면 이전. 에어팟이 이 기기에 연결된 상태에서 '시작'을 눌러야 해요.</li>
       <li><b>화면</b>: 오른쪽을 누르면 다음, 왼쪽 1/4을 누르면 이전.</li>
       <li><b>키보드·블루투스 페달</b>: → / 스페이스 / PageDown은 다음, ← / PageUp은 이전.</li>
@@ -105,7 +108,7 @@ details li{margin:4px 0}
 <section id="stage" hidden>
   <div id="top">
     <span id="song"></span><span id="pos"></span><span id="wait"></span><span class="sp"></span>
-    <button id="auto">자동 켬</button><button id="slow" aria-label="느리게">−</button><span id="rate">100%</span><button id="fast" aria-label="빠르게">+</button>
+    <button id="listen">박자 듣기</button><button id="auto">자동 켬</button><button id="slow" aria-label="느리게">−</button><span id="rate">100%</span><button id="fast" aria-label="빠르게">+</button>
     <span id="remote"><i></i><span id="remoteTxt">리모컨 대기</span></span>
     <button id="smaller" aria-label="글씨 작게">가−</button>
     <button id="bigger" aria-label="글씨 크게">가+</button>
@@ -148,14 +151,14 @@ function parse(text){
   // 2) 장으로 묶기
   const out = []; let song = '', buf = [], n = 0;
   const sec = x => x.split(':').reduce((a, v) => a * 60 + parseFloat(v), 0);
-  let dur = 0;
+  let dur = 0, bpm = 0;
   const flush = () => {
     if (!buf.length) return;
-    const pg = { song, dur }, m = /^@([\d:.]+)\/([\d:.]+)$/.exec(buf[0]);
+    const pg = { song, dur, bpm }, m = /^@([\d:.]+)\/([\d:.]+)$/.exec(buf[0]);
     if (m) { pg.s = sec(m[1]); pg.t = sec(m[2]); buf.shift(); }
     pg.text = buf.join('\n'); if (pg.text) out.push(pg); buf = [];
   };
-  const title = t => { flush(); const m = /^(.*?)\s*\|\s*([\d:.]+)$/.exec(t); dur = m ? sec(m[2]) : 0; song = m ? m[1] : t; out.push({ song, text: song, title: true }); };
+  const title = t => { flush(); const f = t.split('|').map(x => x.trim()); dur = f[1] ? sec(f[1]) : 0; bpm = +f[2] || 0; song = f[0]; out.push({ song, text: song, title: true, bpm }); };
   for (const t of toks) {
     if (t.gap) { if (t.gap >= 8) { flush(); if (out.length) title('곡 ' + (++n + 1)); } else if (!per) flush(); continue; }
     if (/^#\s*\S/.test(t.line)) { const name = t.line.replace(/^#\s*/, ''); const last = out[out.length - 1]; flush();
@@ -166,7 +169,7 @@ function parse(text){
   flush();
   return out;
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value === BASE ? null : $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value, auto, rates })); }
+function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value === BASE ? null : $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value, auto, rates, listening })); }
 function updateCount(){
   const p = parse($('src').value), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
@@ -207,7 +210,7 @@ let t0 = 0, running = false, rate = 1, auto = saved.auto !== false;
 const rates = saved.rates || {};
 const songTime = () => (performance.now() - t0) / 1000 * rate;
 function setSongTime(x){ t0 = performance.now() - x / rate * 1000; running = true; }
-function loadRate(){ rate = rates[pages[idx].song] || 1; $('rate').textContent = Math.round(rate * 100) + '%'; }
+function loadRate(){ const r = rates[pages[idx].song] || 1; if (r !== rate && mic) mic.reset(); rate = r; showRate(); }
 function go(i){ idx = i; loadRate(); render(); save(); }
 let lastStep = 0;
 function step(d, fromRemote){
@@ -249,9 +252,72 @@ setInterval(tick, 100);
 function setRate(d){
   const st = songTime(); rate = Math.max(0.8, Math.min(1.2, Math.round((rate + d) * 100) / 100));
   rates[pages[idx].song] = rate; if (running) setSongTime(st);
-  $('rate').textContent = Math.round(rate * 100) + '%'; save();
+  showRate(); save();
 }
 function setAuto(v){ auto = v; if (!v) running = false; $('auto').textContent = v ? '자동 켬' : '자동 끔'; $('auto').classList.toggle('off', !v); save(); tick(); }
+
+/* 박자 듣기: 마이크로 드럼 박자를 재서(원곡 BPM의 ±12% 안에서) 곡 속도를 따라간다 */
+let mic = null, quietUntil = 0, liveBpm = 0;
+const HOP = 128, WIN = 12;
+async function listenStart(){
+  if (mic) return true;
+  try {
+    quietUntil = Date.now() + 4000;       // 마이크가 켜지며 무음 오디오가 잠깐 멈춰도 '다음'으로 치지 않는다
+    const want = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    let stream = await navigator.mediaDevices.getUserMedia({ audio: want });
+    // 에어팟 마이크가 잡혔으면 기기 내장 마이크로 바꾼다 (에어팟은 주머니 속이고, 통화 모드로 바뀌면 버튼이 달라질 수 있다)
+    const bt = /airpods|bluetooth|hands-?free|headset/i;
+    if (bt.test(stream.getAudioTracks()[0].label)) {
+      const alt = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && d.label && !bt.test(d.label));
+      if (alt) { stream.getTracks().forEach(t => t.stop()); stream = await navigator.mediaDevices.getUserMedia({ audio: { ...want, deviceId: { exact: alt.deviceId } } }); }
+    }
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(2048, 1, 1), mute = ctx.createGain();
+    mute.gain.value = 0;
+    const fr = ctx.sampleRate / HOP, N = Math.round(fr * WIN), env = new Float32Array(N);
+    let w = 0, filled = 0, prev = 0, since = 0;
+    const hist = [];
+    proc.onaudioprocess = e => {
+      const x = e.inputBuffer.getChannelData(0);
+      for (let i = 0; i + HOP <= x.length; i += HOP) {
+        let s = 0; for (let j = i; j < i + HOP; j++) s += x[j] * x[j];
+        const l = Math.log(s + 1e-7); env[w] = Math.max(0, l - prev); prev = l;
+        w = (w + 1) % N; filled++; since++;
+      }
+      if (since >= fr && filled >= N * 0.6) { since = 0; estimate(); }
+    };
+    function estimate(){
+      const p = pages[idx], ref = p && p.bpm;
+      if (!armed || !ref) { liveBpm = 0; return; }
+      const n = Math.min(filled, N), o = new Float32Array(n);
+      for (let i = 0; i < n; i++) o[i] = env[(w - n + i + N * 2) % N];
+      const acf = lag => { const a = Math.floor(lag), f = lag - a; let s = 0;
+        for (let i = a + 1; i < n; i++) s += o[i] * (o[i - a] * (1 - f) + o[i - a - 1] * f); return s / (n - a); };
+      let best = -1, bestR = 1, sum = 0, cnt = 0;
+      for (let r = 0.88; r <= 1.1201; r += 0.0025) {
+        const P = 60 / (ref * r) * fr, sc = acf(P) + acf(2 * P) + acf(4 * P);
+        sum += sc; cnt++; if (sc > best) { best = sc; bestR = r; }
+      }
+      const conf = best / (sum / cnt + 1e-9);
+      if (conf < 1.25) return;             // 박자가 뚜렷하지 않으면 건드리지 않는다
+      hist.push(bestR); if (hist.length > 5) hist.shift();
+      const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
+      liveBpm = ref * med;
+      if (auto && running && hist.length >= 3) { const st = songTime(); rate += (med - rate) * 0.5; rates[p.song] = rate; setSongTime(st); }
+      showRate();
+    }
+    src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
+    mic = { stream, ctx, reset: () => { hist.length = 0; liveBpm = 0; } };
+    return true;
+  } catch (e) { mic = null; return false; }
+}
+function listenStop(){ if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close().catch(() => {}); mic = null; liveBpm = 0; }
+function showRate(){ $('rate').textContent = (mic && liveBpm ? '♩' + Math.round(liveBpm) + ' ' : '') + Math.round(rate * 100) + '%'; }
+async function setListen(v){
+  if (v) v = await listenStart(); else listenStop();
+  listening = v; $('listen').textContent = v ? '박자 듣는 중' : '박자 듣기'; $('listen').classList.toggle('on', v); showRate(); save();
+}
+let listening = false;
 
 /* 에어팟 등 미디어 버튼: 무음 오디오를 재생해 이 페이지를 '지금 재생 중'으로 만들고 신호를 가로챈다 */
 let audio = null, remoteTimer = 0;
@@ -277,7 +343,7 @@ async function armRemote(){
     audio = new Audio(silentWav(30));
     audio.loop = true; audio.setAttribute('playsinline', '');
     // 핸들러가 불리지 않고 재생만 멈추는 기기에서도 '다음'으로 처리
-    audio.addEventListener('pause', () => { if (armed) { step(1, true); keepPlaying(); } });
+    audio.addEventListener('pause', () => { if (!armed) return; if (Date.now() > quietUntil) step(1, true); keepPlaying(); });
   }
   try { await audio.play(); $('remote').classList.add('on'); $('remoteTxt').textContent = '리모컨 준비됨'; }
   catch (e) { $('remoteTxt').textContent = '리모컨 사용 불가'; }
@@ -304,14 +370,16 @@ function start(from){
   armed = true; running = false; loadRate();
   $('edit').hidden = true; $('stage').hidden = false;
   armRemote(); keepAwake(); render(); save();
+  if (saved.listening) setListen(true);
 }
 $('start').addEventListener('click', () => start(0));
 $('reset').addEventListener('click', () => { if (confirm('고친 가사를 지우고 기본 가사로 되돌릴까요?')) { $('src').value = BASE; $('hide').checked = false; $('per').value = '0'; updateCount(); save(); } });
 $('exit').addEventListener('click', e => {
   e.stopPropagation();
-  armed = false; running = false; if (audio) audio.pause(); if (wake) { wake.release().catch(() => {}); wake = null; }
+  armed = false; running = false; listenStop(); if (audio) audio.pause(); if (wake) { wake.release().catch(() => {}); wake = null; }
   $('stage').hidden = true; $('edit').hidden = false;
 });
+$('listen').addEventListener('click', e => { e.stopPropagation(); setListen(!listening); });
 $('auto').addEventListener('click', e => { e.stopPropagation(); setAuto(!auto); });
 $('slow').addEventListener('click', e => { e.stopPropagation(); setRate(-0.01); });
 $('fast').addEventListener('click', e => { e.stopPropagation(); setRate(0.01); });
