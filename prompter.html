@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>가사 프롬프터</title>
+<style>
+:root{--bg:#0b0b10;--fg:#f4f4f8;--dim:#6d6d80;--line:#2a2a38;--yellow:#ffd60a;--red:#ff2d46;--ok:#14b86a;--fs:64px}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-text-size-adjust:100%;overscroll-behavior:none}
+button{font:inherit;color:inherit;background:#1c1c27;border:1px solid var(--line);border-radius:10px;padding:12px 18px;cursor:pointer;touch-action:manipulation}
+button.pri{background:var(--yellow);color:#14131c;border-color:var(--yellow);font-weight:800}
+[hidden]{display:none!important}
+
+/* 편집 화면 */
+#edit{max-width:820px;margin:0 auto;padding:24px 18px 40px;padding-top:max(24px,env(safe-area-inset-top))}
+#edit h1{font-size:24px;margin:0 0 6px}
+#edit p{color:#a9a9bb;margin:0 0 14px;font-size:15px;line-height:1.6}
+#edit code{background:#1c1c27;padding:1px 6px;border-radius:5px;color:var(--yellow)}
+#src{width:100%;height:40vh;background:#12121a;color:var(--fg);border:1px solid var(--line);border-radius:12px;padding:14px;font:16px/1.6 inherit;resize:vertical}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.row .sp{flex:1}
+.opts label{display:flex;align-items:center;gap:7px;font-size:15px;color:#d5d5e2}
+.opts input{width:20px;height:20px}
+.opts select{font:inherit;background:#1c1c27;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+#songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:18px 0}
+#songs button{text-align:left;font-size:18px;font-weight:700;padding:16px}
+#songs button small{display:block;color:var(--dim);font-weight:500;font-size:13px;margin-top:3px}
+#start{font-size:20px;padding:16px 30px}
+#count{color:var(--dim);font-size:14px}
+details{margin-top:22px;border-top:1px solid var(--line);padding-top:14px;color:#a9a9bb;font-size:15px;line-height:1.7}
+summary{cursor:pointer;color:var(--fg);font-weight:700}
+details li{margin:4px 0}
+
+/* 무대 화면 */
+#stage{position:fixed;inset:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#top{display:flex;align-items:center;gap:12px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line);font-size:15px}
+#song{font-weight:800;color:var(--yellow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pos{color:var(--dim);white-space:nowrap}
+#top .sp{flex:1}
+#top button{padding:8px 13px;font-size:15px}
+#remote{display:flex;align-items:center;gap:6px;color:var(--dim);white-space:nowrap}
+#remote i{width:10px;height:10px;border-radius:50%;background:var(--dim)}
+#remote.on i{background:var(--ok)}
+#remote.hit i{background:var(--yellow);box-shadow:0 0 0 6px rgba(255,214,10,.25)}
+#view{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:3vh 5vw;overflow:hidden}
+#cur{font-size:var(--fs);font-weight:800;line-height:1.32;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+#cur div{padding-left:.7em;text-indent:-.7em}
+#cur div+div{margin-top:.18em}
+#cur.title{color:var(--yellow)}
+#next{margin-top:4vh;padding-top:3vh;border-top:1px dashed var(--line);font-size:calc(var(--fs)*.5);font-weight:600;line-height:1.35;color:var(--dim);white-space:pre-wrap;word-break:keep-all;max-height:22vh;overflow:hidden}
+#bar{height:5px;background:var(--line)}
+#bar b{display:block;height:100%;background:var(--red);width:0}
+#flash{position:fixed;inset:0;border:6px solid var(--yellow);pointer-events:none;opacity:0;transition:opacity .35s}
+#flash.go{opacity:1;transition:none}
+</style>
+</head>
+<body>
+
+<section id="edit">
+  <h1>가사 프롬프터</h1>
+  <p>에어팟을 연결하고 <b>시작</b>을 누르세요. 곡을 누르면 그 곡부터 시작해요. 한 곡이 끝나면 다음 곡으로 이어져요.</p>
+  <div id="songs"></div>
+  <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
+  <details>
+    <summary>가사 편집</summary>
+    <p style="margin-top:10px"><code># 곡 제목</code> 줄이 곡의 시작, <b>빈 줄</b>이 장 구분이에요. 고친 내용은 이 기기에만 저장돼요.</p>
+    <textarea id="src" spellcheck="false" placeholder="# 첫 번째 곡
+
+첫 소절 첫 줄
+첫 소절 둘째 줄
+
+다음 소절 첫 줄
+다음 소절 둘째 줄
+
+# 두 번째 곡
+
+..."></textarea>
+    <div class="row opts">
+      <label><input type="checkbox" id="hide"> 일본어·해석 숨기고 <b>발음만</b> 보기</label>
+      <label>한 장에 <select id="per"><option value="0">빈 줄 기준</option><option value="2">2줄</option><option value="3">3줄</option><option value="4">4줄</option><option value="6">6줄</option></select></label>
+      <span class="sp"></span><button id="reset">기본 가사로 되돌리기</button>
+    </div>
+  </details>
+  <details>
+    <summary>넘기는 방법</summary>
+    <ul>
+      <li><b>에어팟</b>: 한 번 또는 두 번 누르면 다음, 세 번 누르면 이전. 에어팟이 이 기기에 연결된 상태에서 '시작'을 눌러야 해요.</li>
+      <li><b>화면</b>: 오른쪽을 누르면 다음, 왼쪽 1/4을 누르면 이전.</li>
+      <li><b>키보드·블루투스 페달</b>: → / 스페이스 / PageDown은 다음, ← / PageUp은 이전.</li>
+      <li>같은 기기에서 반주(MR)를 틀면 에어팟 버튼이 반주를 건드려요. 반주는 다른 기기에서 트세요.</li>
+      <li>설정 → 에어팟 → <b>자동 착용 감지</b>를 꺼야 주머니에서 눌러도 신호가 와요.</li>
+    </ul>
+  </details>
+</section>
+
+<section id="stage" hidden>
+  <div id="top">
+    <span id="song"></span><span id="pos"></span><span class="sp"></span>
+    <span id="remote"><i></i><span id="remoteTxt">리모컨 대기</span></span>
+    <button id="smaller" aria-label="글씨 작게">가−</button>
+    <button id="bigger" aria-label="글씨 크게">가+</button>
+    <button id="exit">편집</button>
+  </div>
+  <div id="view"><div id="cur"></div><div id="next"></div></div>
+  <div id="bar"><b></b></div>
+</section>
+<div id="flash"></div>
+
+<script src="/assets/prompter-lyrics.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const KEY = 'prompter.v2';
+const BASE = window.LYRICS || '';
+const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
+
+$('src').value = saved.text != null ? saved.text : BASE;
+$('hide').checked = !!saved.hide; $('per').value = saved.per || '0';
+
+const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
+function parse(text){
+  const hide = $('hide').checked, per = +$('per').value;
+  // 1) 줄 단위로 정리: 일본어 줄과 그 뒤 두 번째 줄(해석)을 버리고 바로 다음 줄(발음)만 남긴다
+  const toks = []; let blanks = 0, after = 0;
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) { blanks++; continue; }
+    const gap = blanks; blanks = 0;
+    if (hide && !/^#/.test(line)) {
+      if (JA.test(line)) { after = 1; if (gap) toks.push({ gap }); continue; }
+      if (after === 1) { after = 2; toks.push({ line }); continue; }
+      if (after === 2) { after = 0; if (!gap) continue; }
+      after = 0;
+    }
+    if (gap) toks.push({ gap });
+    toks.push({ line });
+  }
+  // 2) 장으로 묶기
+  const out = []; let song = '', buf = [], n = 0;
+  const flush = () => { if (buf.length) out.push({ song, text: buf.join('\n') }); buf = []; };
+  const title = t => { flush(); song = t; out.push({ song, text: t, title: true }); };
+  for (const t of toks) {
+    if (t.gap) { if (t.gap >= 8) { flush(); if (out.length) title('곡 ' + (++n + 1)); } else if (!per) flush(); continue; }
+    if (/^#\s*\S/.test(t.line)) { const name = t.line.replace(/^#\s*/, ''); const last = out[out.length - 1]; flush();
+      if (last && last.title && /^곡 \d+$/.test(last.text) && !buf.length && out[out.length - 1] === last) { last.text = last.song = song = name; } else title(name); continue; }
+    if (per && (buf.length >= per || /^\(/.test(t.line) && buf.length)) flush();
+    buf.push(t.line);
+  }
+  flush();
+  return out;
+}
+function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value })); }
+function updateCount(){
+  const p = parse($('src').value), box = $('songs');
+  $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
+  box.textContent = '';
+  p.forEach((x, i) => {
+    if (!x.title) return;
+    let n = 0; for (let j = i + 1; j < p.length && !p[j].title; j++) n++;
+    const b = document.createElement('button'), sm = document.createElement('small');
+    b.textContent = `${box.children.length + 1}. ${x.text}`; sm.textContent = n + '장'; b.append(sm);
+    b.addEventListener('click', () => start(i));
+    box.append(b);
+  });
+}
+$('src').addEventListener('input', () => { updateCount(); save(); });
+for (const id of ['hide', 'per']) $(id).addEventListener('change', () => { updateCount(); save(); });
+updateCount();
+
+function render(){
+  const p = pages[idx], n = pages[idx + 1];
+  $('cur').textContent = '';
+  for (const l of p.text.split(String.fromCharCode(10))) { const d = document.createElement('div'); d.textContent = l; $('cur').append(d); }
+  $('cur').classList.toggle('title', !!p.title);
+  $('next').textContent = n ? (n.title ? '▶ ' + n.text : n.text) : '— 끝 —';
+  $('song').textContent = p.song || '';
+  $('pos').textContent = `${idx + 1} / ${pages.length}`;
+  $('bar').firstElementChild.style.width = ((idx + 1) / pages.length * 100) + '%';
+  document.documentElement.style.setProperty('--fs', fs + 'px');
+  fit();
+}
+// 한 장이 화면보다 길면 그 장만 글씨를 줄여서 잘리지 않게 한다
+function fit(){
+  const v = $('view'); let s = fs;
+  document.documentElement.style.setProperty('--fs', s + 'px');
+  while (v.scrollHeight > v.clientHeight + 1 && s > 22) { s -= 2; document.documentElement.style.setProperty('--fs', s + 'px'); }
+}
+let lastStep = 0;
+function step(d, fromRemote){
+  if (!armed) return;
+  const now = Date.now();
+  if (now - lastStep < 180) return;      // 같은 누름이 두 경로로 들어오는 것 방지
+  lastStep = now;
+  const ni = Math.max(0, Math.min(pages.length - 1, idx + d));
+  if (ni !== idx) { idx = ni; render(); save(); }
+  const f = $('flash'); f.classList.add('go'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('go')));
+  if (fromRemote) markRemote();
+}
+
+/* 에어팟 등 미디어 버튼: 무음 오디오를 재생해 이 페이지를 '지금 재생 중'으로 만들고 신호를 가로챈다 */
+let audio = null, remoteTimer = 0;
+function silentWav(sec){
+  const rate = 8000, n = rate * sec, b = new ArrayBuffer(44 + n), v = new DataView(b);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true);
+  v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+  new Uint8Array(b, 44).fill(128);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function markRemote(){
+  const r = $('remote'); r.classList.add('on', 'hit'); $('remoteTxt').textContent = '리모컨 신호 받음';
+  clearTimeout(remoteTimer); remoteTimer = setTimeout(() => r.classList.remove('hit'), 500);
+}
+function keepPlaying(){
+  if (!armed || !audio) return;
+  audio.play().then(() => { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; }).catch(() => {});
+}
+async function armRemote(){
+  if (!audio) {
+    audio = new Audio(silentWav(30));
+    audio.loop = true; audio.setAttribute('playsinline', '');
+    // 핸들러가 불리지 않고 재생만 멈추는 기기에서도 '다음'으로 처리
+    audio.addEventListener('pause', () => { if (armed) { step(1, true); keepPlaying(); } });
+  }
+  try { await audio.play(); $('remote').classList.add('on'); $('remoteTxt').textContent = '리모컨 준비됨'; }
+  catch (e) { $('remoteTxt').textContent = '리모컨 사용 불가'; }
+  if ('mediaSession' in navigator) {
+    const ms = navigator.mediaSession;
+    try { ms.metadata = new MediaMetadata({ title: '가사 프롬프터', artist: '버튼으로 넘기기' }); } catch (e) {}
+    const on = (a, fn) => { try { ms.setActionHandler(a, fn); } catch (e) {} };
+    const nextH = () => { step(1, true); keepPlaying(); };
+    const prevH = () => { step(-1, true); keepPlaying(); };
+    on('play', nextH); on('pause', nextH); on('nexttrack', nextH); on('previoustrack', prevH);
+    ms.playbackState = 'playing';
+  }
+}
+let wake = null;
+async function keepAwake(){
+  try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (armed && document.visibilityState === 'visible') { keepAwake(); keepPlaying(); } });
+
+function start(from){
+  pages = parse($('src').value);
+  if (!pages.length) { $('src').focus(); return; }
+  idx = Math.min(from, pages.length - 1);
+  armed = true;
+  $('edit').hidden = true; $('stage').hidden = false;
+  armRemote(); keepAwake(); render(); save();
+}
+$('start').addEventListener('click', () => start(0));
+$('reset').addEventListener('click', () => { if (confirm('고친 가사를 지우고 기본 가사로 되돌릴까요?')) { $('src').value = BASE; $('hide').checked = false; $('per').value = '0'; updateCount(); save(); } });
+$('exit').addEventListener('click', e => {
+  e.stopPropagation();
+  armed = false; if (audio) audio.pause(); if (wake) { wake.release().catch(() => {}); wake = null; }
+  $('stage').hidden = true; $('edit').hidden = false;
+});
+$('bigger').addEventListener('click', e => { e.stopPropagation(); fs = Math.min(160, fs + 6); render(); save(); });
+$('smaller').addEventListener('click', e => { e.stopPropagation(); fs = Math.max(24, fs - 6); render(); save(); });
+$('view').addEventListener('click', e => step(e.clientX < innerWidth / 4 ? -1 : 1));
+addEventListener('keydown', e => {
+  if (!armed) return;
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); step(1); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); step(-1); }
+  else if (e.key === 'Home') { idx = 0; render(); save(); }
+});
+addEventListener('resize', () => { if (armed) render(); });
+</script>
+</body>
+</html>
