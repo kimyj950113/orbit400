@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>가사 구성 보기</title>
+<style>
+:root{--bg:#0b0b10;--card:#14141d;--fg:#f4f4f8;--dim:#8a8aa0;--line:#2a2a38;--neon:#eaff00;--blue:#4db3ff;--red:#ff5a6e;--ok:#14b86a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;line-height:1.5}
+a{color:var(--neon)}
+header.top{max-width:1500px;margin:0 auto;padding:22px 18px 6px}
+header.top h1{font-size:24px;margin:0 0 6px}
+header.top p{margin:0;color:var(--dim);font-size:15px}
+#legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;font-size:14px;color:#c9c9d8}
+#legend span{display:inline-flex;align-items:center;gap:7px}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block}
+nav{position:sticky;top:0;z-index:5;background:rgba(11,11,16,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);margin-top:14px}
+nav div{max-width:1500px;margin:0 auto;padding:10px 18px;display:flex;gap:8px;overflow-x:auto}
+nav a{flex:none;text-decoration:none;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-size:14px;font-weight:600;white-space:nowrap}
+main{max-width:1500px;margin:0 auto;padding:0 18px 60px}
+section.song{padding-top:26px;scroll-margin-top:56px}
+.shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:10px}
+.shead h2{font-size:26px;margin:0;color:var(--neon)}
+.shead .meta{color:var(--dim);font-size:15px}
+/* 시간 띠: 절마다 화면에 떠 있는 시간에 비례 */
+.tl{display:flex;height:34px;border-radius:8px;overflow:hidden;border:1px solid var(--line);margin-bottom:14px;background:#101018}
+.tl a{display:flex;align-items:center;justify-content:center;min-width:0;font-size:12px;font-weight:700;color:#0b0b10;text-decoration:none;border-right:1px solid #0b0b10;position:relative;overflow:hidden}
+.tl a:nth-child(odd){background:#cfe000}.tl a:nth-child(even){background:#a9b800}
+.tl a i{position:absolute;left:0;top:0;bottom:0;background:repeating-linear-gradient(135deg,#3a3a4c 0 5px,#23232f 5px 10px)}
+.tl a b{position:relative}
+.tl a.fast{background:var(--red);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;scroll-margin-top:64px}
+.card:target{outline:2px solid var(--neon)}
+.chead{display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line);font-size:13px;color:var(--dim)}
+.chead .no{background:var(--neon);color:#0b0b10;font-weight:800;border-radius:6px;padding:1px 8px;font-size:14px}
+.chead .sp{flex:1}
+.tag{border-radius:999px;padding:1px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.tag.cue{background:#2b2b3a;color:#d5d5e2}
+.tag.fast{background:var(--red);color:#fff}
+.tag.long{background:#4a3a00;color:#ffd60a}
+.tag.wrap{background:#5a1420;color:#ffb3bd}
+.tag.est{background:#1d2b3a;color:var(--blue)}
+ol.lines{list-style:none;margin:0;padding:4px 0}
+ol.lines li{display:flex;gap:10px;align-items:baseline;padding:7px 12px;font-size:19px;font-weight:800;color:var(--neon);border-top:1px dashed #262633;word-break:keep-all;overflow-wrap:anywhere}
+ol.lines li:first-child{border-top:0}
+ol.lines li .n{flex:none;width:18px;font-size:12px;font-weight:600;color:var(--dim);text-align:right}
+ol.lines li.cue{color:#c9c9d8;font-weight:600;font-size:16px}
+ol.lines li.wrapline .t{text-decoration:underline wavy var(--red);text-underline-offset:5px}
+ol.lines li.longline .t{text-decoration:underline wavy #ffd60a;text-underline-offset:5px}
+.cho{color:var(--blue)}
+.gap{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;padding:2px 4px}
+.gap::before,.gap::after{content:"";flex:1;border-top:1px dashed var(--line)}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>가사 구성 보기</h1>
+  <p>프롬프터에 뜨는 그대로예요. <b>카드 하나 = 화면 한 장(절)</b>, 카드 안의 <b>한 칸 = 한 줄</b>. 카드 번호는 프롬프터 상단의 장 번호와 같아요. <a href="/prompter">프롬프터로 가기</a></p>
+  <div id="legend">
+    <span><i class="sw" style="background:#cfe000"></i>시간 띠: 그 절이 화면에 떠 있는 길이</span>
+    <span><i class="sw" style="background:repeating-linear-gradient(135deg,#3a3a4c 0 5px,#23232f 5px 10px)"></i>가사 들어가기 전 대기(간주)</span>
+    <span><span class="tag fast">빨리 넘어감</span>줄당 2초 미만</span>
+    <span><span class="tag long">긴 줄</span>아이패드에서 그 장 글씨가 작아짐 (노란 물결 밑줄)</span>
+    <span><span class="tag wrap">두 줄로 꺾임</span>줄여도 안 들어가서 꺾임 (빨간 물결 밑줄)</span>
+    <span><span class="tag cue">표시</span>(간주) 같은 안내 줄</span>
+    <span><span class="cho" style="font-weight:800">파랑</span>코러스</span>
+  </div>
+</header>
+<nav><div id="nav"><a href="/prompter" style="background:#eaff00;color:#0b0b10;border-color:#eaff00">‹ 프롬프터</a></div></nav>
+<main id="main"></main>
+
+<script src="/assets/prompter-lyrics.js"></script>
+<script>
+const sec = x => x.split(':').reduce((a, v) => a * 60 + parseFloat(v), 0);
+const fmt = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
+// 프롬프터와 같은 형식: "# 제목 | 길이 | BPM", 빈 줄 = 장 구분, 장 첫 줄 "@띄울시각/첫가사시각"
+const songs = []; let no = 0;
+for (const blk of (window.LYRICS || '').trim().split(/\n\s*\n/)) {
+  const L = blk.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!L.length) continue;
+  if (L[0][0] === '#') { const f = L[0].slice(1).split('|').map(x => x.trim()); songs.push({ title: f[0], dur: f[1] ? sec(f[1]) : 0, bpm: +f[2] || 0, pages: [], no: ++no }); continue; }
+  const m = /^@([\d:.]+)\/([\d:.]+)$/.exec(L[0]), pg = { no: ++no, lines: m ? L.slice(1) : L };
+  if (m) { pg.s = sec(m[1]); pg.t = sec(m[2]); }
+  songs[songs.length - 1].pages.push(pg);
+}
+// 아이패드 에어 11인치 가로(1180px), 기본 글씨 64px 기준으로 한 줄에 들어가는지 잰다
+const cv = document.createElement('canvas').getContext('2d');
+cv.font = '800 64px system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif';
+const W = 1180 * 0.94 - 45, width = l => cv.measureText(l.replace(/[{}]/g, '')).width;
+const tooLong = l => width(l) > W;             // 기본 글씨로는 한 줄에 안 들어가서 그 장 글씨가 줄어드는 줄
+const wraps = l => width(l) > W / 0.62;       // 글씨를 최대로 줄여도 안 들어가서 두 줄로 꺾이는 줄
+const isCue = l => /^\([^a-zA-Z]*\)$/.test(l);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+function paint(node, text){
+  text.split(/\{([^}]*)\}/).forEach((part, k) => { if (!part) return; if (k % 2) node.append(el('span', 'cho', part)); else node.append(part); });
+}
+const main = document.getElementById('main'), nav = document.getElementById('nav');
+songs.forEach((s, si) => {
+  const sec_ = el('section', 'song'); sec_.id = 's' + si;
+  const a = el('a', '', `${si + 1}. ${s.title}`); a.href = '#s' + si; nav.append(a);
+  const head = el('div', 'shead'); head.append(el('h2', '', `${si + 1}. ${s.title}`));
+  const nl = s.pages.reduce((n, p) => n + p.lines.filter(l => !isCue(l)).length, 0);
+  head.append(el('span', 'meta', `${s.pages.length}장 · ${nl}줄 · ${fmt(s.dur)}${s.bpm ? ' · 원곡 ♩' + Math.round(s.bpm) : ''} · 제목 화면은 ${s.no}번`));
+  sec_.append(head);
+  const tl = el('div', 'tl'), grid = el('div', 'grid');
+  s.pages.forEach((p, i) => {
+    const nx = s.pages[i + 1], end = nx && nx.s != null ? nx.s : s.dur;
+    const span = p.s != null ? Math.max(0, end - p.s) : null, sung = p.t != null ? Math.max(0, end - p.t) : null;
+    const lyr = p.lines.filter(l => !isCue(l)).length || 1;
+    const fast = nx && sung != null && sung / lyr < 2, wait = p.t != null ? p.t - p.s : 0;
+    if (span != null) {
+      const seg = el('a', fast ? 'fast' : ''); seg.href = '#p' + p.no; seg.style.flex = Math.max(span, 1.5) + ' 0 0'; seg.title = `${p.no}번 · ${fmt(p.s)} · ${Math.round(span)}초`;
+      if (wait > 3) { const w = el('i'); w.style.width = (wait / span * 100) + '%'; seg.append(w); }
+      seg.append(el('b', '', p.no)); tl.append(seg);
+    }
+    if (wait > 6) grid.append(el('div', 'gap', `간주·대기 약 ${Math.round(wait)}초 — 이 사이에 다음 장이 미리 떠요`));
+    const card = el('article', 'card'); card.id = 'p' + p.no;
+    const ch = el('div', 'chead'); ch.append(el('span', 'no', p.no));
+    ch.append(el('span', '', p.t != null ? `${fmt(p.t)} 시작${nx ? ' · ' + Math.round(sung) + '초' : ''}` : '시각 없음'));
+    ch.append(el('span', 'sp'));
+    if (p.lines.some(isCue)) ch.append(el('span', 'tag cue', '표시'));
+    if (p.lines.some(wraps)) ch.append(el('span', 'tag wrap', '두 줄로 꺾임'));
+    else if (p.lines.some(tooLong)) ch.append(el('span', 'tag long', '긴 줄'));
+    if (fast) ch.append(el('span', 'tag fast', `빨리 넘어감 ${sung.toFixed(1)}초`));
+    card.append(ch);
+    const ol = el('ol', 'lines'); let n = 0;
+    for (const l of p.lines) {
+      const cue = isCue(l), li = el('li', (cue ? 'cue ' : '') + (wraps(l) ? 'wrapline' : tooLong(l) ? 'longline' : ''));
+      li.append(el('span', 'n', cue ? '' : ++n)); const t = el('span', 't'); paint(t, l); li.append(t); ol.append(li);
+    }
+    card.append(ol); grid.append(card);
+  });
+  if (tl.children.length) sec_.append(tl);
+  sec_.append(grid); main.append(sec_);
+});
+</script>
+</body>
+</html>
