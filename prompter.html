@@ -109,26 +109,6 @@ details li{margin:4px 0}
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
   <details>
-    <summary>가사 편집</summary>
-    <p style="margin-top:10px"><code># 곡 제목</code> 줄이 곡의 시작, <b>빈 줄</b>이 장 구분이에요. <code>{ }</code> 안은 코러스로 파랗게 보여요. 고친 내용은 이 기기에만 저장돼요.</p>
-    <textarea id="src" spellcheck="false" placeholder="# 첫 번째 곡
-
-첫 소절 첫 줄
-첫 소절 둘째 줄
-
-다음 소절 첫 줄
-다음 소절 둘째 줄
-
-# 두 번째 곡
-
-..."></textarea>
-    <div class="row opts">
-      <label><input type="checkbox" id="hide"> 일본어·해석 숨기고 <b>발음만</b> 보기</label>
-      <label>한 장에 <select id="per"><option value="0">빈 줄 기준</option><option value="2">2줄</option><option value="3">3줄</option><option value="4">4줄</option><option value="6">6줄</option></select></label>
-      <span class="sp"></span><button id="reset">기본 가사로 되돌리기</button>
-    </div>
-  </details>
-  <details>
     <summary>넘기는 방법</summary>
     <ul>
       <li><b>누르면 항상 다음 장</b>으로 넘어가고, 그 장 첫 줄에 시계가 다시 맞춰져요. 자동이 밀렸을 때 다음 절 첫 줄 직전에 한 번 누르면 돼요. 'BPM 정해서 진행'일 땐 상단 − / +로 1 BPM씩 바꿀 수 있어요.</li>
@@ -172,13 +152,11 @@ let mode = saved.mode || 'listen', auto = mode !== 'manual';
 const bpms = saved.bpms || {};        // 'BPM 정해서 진행'에서 곡별로 정한 BPM
 let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
-$('src').value = saved.text != null ? saved.text : BASE;
 $('sync').checked = !!saved.sync; $('sync').addEventListener('change', save);
-$('hide').checked = !!saved.hide; $('per').value = saved.per || '0';
 
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
 function parse(text){
-  const hide = $('hide').checked, per = +$('per').value;
+  const hide = false, per = 0;      // 기본 가사는 이미 발음만, 빈 줄로 장이 나뉘어 있다
   // 1) 줄 단위로 정리: 일본어 줄과 그 뒤 두 번째 줄(해석)을 버리고 바로 다음 줄(발음)만 남긴다
   const toks = []; let blanks = 0, after = 0;
   for (const raw of text.split(/\r?\n/)) {
@@ -215,9 +193,9 @@ function parse(text){
   flush();
   return out;
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value === BASE ? null : $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value, mode, bpms, sync: $('sync').checked })); }
+function save(){ localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, sync: $('sync').checked })); }
 function updateCount(){
-  const p = parse($('src').value), box = $('songs');
+  const p = parse(BASE), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
   box.textContent = '';
   p.forEach((x, i) => {
@@ -239,8 +217,6 @@ function updateCount(){
     l.append(x.text, i, sm); bb.append(l);
   }
 }
-$('src').addEventListener('input', () => { updateCount(); save(); });
-for (const id of ['hide', 'per']) $(id).addEventListener('change', () => { updateCount(); save(); });
 updateCount();
 
 // 한 줄씩 div로 넣고, {..} 안(코러스)은 파란색으로 칠한다
@@ -466,8 +442,8 @@ async function keepAwake(){
 document.addEventListener('visibilitychange', () => { if (armed && document.visibilityState === 'visible') { keepAwake(); keepPlaying(); } });
 
 function start(from){
-  pages = parse($('src').value);
-  if (!pages.length) { $('src').focus(); return; }
+  pages = parse(BASE);
+  if (!pages.length) return;
   idx = Math.min(from, pages.length - 1);
   armed = true; running = false; testing = false; sigCount = 0; following = false; lastSeq = Date.now() - 60000; loadRate();
   $('edit').hidden = true; $('stage').hidden = false;
@@ -475,7 +451,6 @@ function start(from){
   setListen(mode === 'listen');
 }
 $('start').addEventListener('click', () => start(0));
-$('reset').addEventListener('click', () => { if (confirm('고친 가사를 지우고 기본 가사로 되돌릴까요?')) { $('src').value = BASE; $('hide').checked = false; $('per').value = '0'; updateCount(); save(); } });
 $('exit').addEventListener('click', e => {
   e.stopPropagation();
   armed = false; running = false; listenStop(); if (audio) audio.pause(); if (wake) { wake.release().catch(() => {}); wake = null; }
