@@ -133,7 +133,7 @@ details li{margin:4px 0}
   <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기</b><small>이걸 켠 기기끼리 같은 장을 보여 줘요. 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
-  <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 한눈에 보기 →</a><span class="sp"></span></div>
+  <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><span class="sp"></span></div>
   <ul id="checkOut" hidden></ul>
   <details>
     <summary>넘기는 방법</summary>
@@ -170,10 +170,13 @@ details li{margin:4px 0}
 <div id="flash"></div>
 
 <script src="/assets/prompter-lyrics.js"></script>
+<script src="/assets/prompter-core.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const KEY = 'prompter.v3';
-const BASE = window.LYRICS || '';
+const DKEY = 'prompter.data';
+let DATA = window.LYRICS_DATA || { songs: [] };      // 편집 화면에서 저장한 가사가 있으면 아래에서 바꿔 끼운다
+const parse = () => PrompterCore.buildPages(DATA);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
 let mode = saved.mode || 'listen', auto = mode !== 'manual';
@@ -182,48 +185,9 @@ let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
 $('sync').checked = !!saved.sync; $('sync').addEventListener('change', save);
 
-const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
-function parse(text){
-  const hide = false, per = 0;      // 기본 가사는 이미 발음만, 빈 줄로 장이 나뉘어 있다
-  // 1) 줄 단위로 정리: 일본어 줄과 그 뒤 두 번째 줄(해석)을 버리고 바로 다음 줄(발음)만 남긴다
-  const toks = []; let blanks = 0, after = 0;
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line) { blanks++; continue; }
-    const gap = blanks; blanks = 0;
-    if (hide && !/^#/.test(line)) {
-      if (JA.test(line)) { after = 1; if (gap) toks.push({ gap }); continue; }
-      if (after === 1) { after = 2; toks.push({ line }); continue; }
-      if (after === 2) { after = 0; if (!gap) continue; }
-      after = 0;
-    }
-    if (gap) toks.push({ gap });
-    toks.push({ line });
-  }
-  // 2) 장으로 묶기
-  const out = []; let song = '', buf = [], n = 0;
-  const sec = x => x.split(':').reduce((a, v) => a * 60 + parseFloat(v), 0);
-  let dur = 0, bpm = 0;
-  const flush = () => {
-    if (!buf.length) return;
-    const pg = { song, dur, bpm }, m = /^@([\d:.]+)\/([\d:.]+)$/.exec(buf[0]);
-    if (m) { pg.s = sec(m[1]); pg.t = sec(m[2]); buf.shift(); }
-    pg.text = buf.join('\n'); if (pg.text) out.push(pg); buf = [];
-  };
-  const title = t => { flush(); const f = t.split('|').map(x => x.trim()); dur = f[1] ? sec(f[1]) : 0; bpm = +f[2] || 0; song = f[0]; out.push({ song, text: song, title: true, bpm }); };
-  for (const t of toks) {
-    if (t.gap) { if (t.gap >= 8) { flush(); if (out.length) title('곡 ' + (++n + 1)); } else if (!per) flush(); continue; }
-    if (/^#\s*\S/.test(t.line)) { const name = t.line.replace(/^#\s*/, ''); const last = out[out.length - 1]; flush();
-      if (last && last.title && /^곡 \d+$/.test(last.text) && !buf.length && out[out.length - 1] === last) { last.text = last.song = song = name; } else title(name); continue; }
-    if (per && (buf.length >= per || /^[(@]/.test(t.line) && buf.length)) flush();
-    buf.push(t.line);
-  }
-  flush();
-  return out;
-}
 function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, sync: $('sync').checked })); } catch (e) {} }
 function updateCount(){
-  const p = parse(BASE), box = $('songs');
+  const p = parse(), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
   box.textContent = '';
   p.forEach((x, i) => {
@@ -246,6 +210,18 @@ function updateCount(){
   }
 }
 updateCount();
+(async () => {
+  const use = d => { if (!armed && PrompterCore.validData(d)) { DATA = d; updateCount(); } };
+  try { const c = JSON.parse(localStorage.getItem(DKEY) || 'null'); if (c) use(c); } catch (e) {}
+  try {
+    const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 4000);
+    const r = await fetch('/api/prompter-lyrics', { cache: 'no-store', signal: ac.signal }); clearTimeout(tm);
+    if (!r.ok) return;
+    const d = (await r.json()).data;
+    if (d && PrompterCore.validData(d)) { use(d); try { localStorage.setItem(DKEY, JSON.stringify(d)); } catch (e) {} }
+    else { try { localStorage.removeItem(DKEY); } catch (e) {} use(window.LYRICS_DATA); }
+  } catch (e) {}
+})();
 
 // 한 줄씩 div로 넣고, {..} 안(코러스)은 파란색으로 칠한다
 function fill(el, text){
@@ -487,7 +463,7 @@ async function keepAwake(){
 document.addEventListener('visibilitychange', () => { if (armed && document.visibilityState === 'visible') { keepAwake(); keepPlaying(); } });
 
 function start(from){
-  pages = parse(BASE);
+  pages = parse();
   if (!pages.length) return;
   idx = Math.min(from, pages.length - 1);
   armed = true; running = false; testing = false; sigCount = 0; following = false; lastSeq = 0; joined = false; loadRate();
@@ -526,7 +502,7 @@ $('test').addEventListener('click', async () => {
 $('check').addEventListener('click', async () => {
   const out = $('checkOut'); out.hidden = false; out.textContent = '';
   const add = (cls, txt) => { const li = document.createElement('li'); li.className = cls; li.textContent = ({ ok: '✅ ', bad: '❌ ', warn: '⚠️ ' })[cls] + txt; out.append(li); };
-  const p = parse(BASE), songs = p.filter(x => x.title).length;
+  const p = parse(), songs = p.filter(x => x.title).length;
   add(songs && p.length > songs ? 'ok' : 'bad', `가사: ${songs}곡 ${p.length}장`);
   add('wakeLock' in navigator ? 'ok' : 'warn', '화면 꺼짐 방지' + ('wakeLock' in navigator ? '' : ': 지원 안 됨 — 설정에서 자동 잠금을 "안 함"으로 바꾸세요'));
   add('mediaSession' in navigator ? 'ok' : 'bad', '에어팟 버튼 받기' + ('mediaSession' in navigator ? ': 가능 (실제 신호는 위의 버튼 테스트로 확인)' : ': 이 브라우저는 지원 안 됨'));
