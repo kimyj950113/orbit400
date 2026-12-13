@@ -68,6 +68,13 @@ details li{margin:4px 0}
 #next{margin-top:4vh;padding-top:3vh;border-top:1px dashed var(--line);font-size:calc(var(--fs)*.5);font-weight:600;line-height:1.35;color:var(--dim);white-space:pre-wrap;word-break:keep-all;max-height:22vh;overflow:hidden}
 #next.ready{color:var(--fg);font-size:calc(var(--fs)*.8);font-weight:800;max-height:none;border-top-style:solid}
 #cur.title{font-size:calc(var(--fs)*.6)}
+#ctl{display:flex;gap:10px;align-items:center;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#ctl .sp{flex:1}
+#ctl button{font-size:18px;font-weight:700;padding:14px 20px;min-height:56px;white-space:nowrap}
+#nextBtn{min-width:170px;font-size:20px}
+#testRow{align-items:center}
+#testTxt{font-size:15px;color:#a9a9bb}
+#testTxt.ok{color:var(--ok);font-weight:700}
 #bar{height:5px;background:var(--line)}
 #bar b{display:block;height:100%;background:var(--red);width:0}
 #flash{position:fixed;inset:0;border:6px solid var(--yellow);pointer-events:none;opacity:0;transition:opacity .35s}
@@ -88,6 +95,7 @@ details li{margin:4px 0}
   </div>
   <div id="bpms" hidden></div>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
+  <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
   <details>
     <summary>가사 편집</summary>
     <p style="margin-top:10px"><code># 곡 제목</code> 줄이 곡의 시작, <b>빈 줄</b>이 장 구분이에요. 고친 내용은 이 기기에만 저장돼요.</p>
@@ -114,7 +122,7 @@ details li{margin:4px 0}
       <li><b>누르면 항상 다음 장</b>으로 넘어가고, 그 장 첫 줄에 시계가 다시 맞춰져요. 자동이 밀렸을 때 다음 절 첫 줄 직전에 한 번 누르면 돼요. 'BPM 정해서 진행'일 땐 상단 − / +로 1 BPM씩 바꿀 수 있어요.</li>
       <li><b>박자 듣고 진행</b>: 아이패드 마이크로 드럼 박자를 재서 곡 속도를 따라가요. 상단에 <code>♩190 · 95%</code>처럼 잰 BPM과 속도가 보여요. 위치(몇 절인지)는 못 맞추니, 구성이 달라졌을 땐 한 번 눌러 주세요.</li>
       <li><b>에어팟</b>: 한 번 또는 두 번 누르면 다음, 세 번 누르면 이전. 에어팟이 이 기기에 연결된 상태에서 '시작'을 눌러야 해요.</li>
-      <li><b>화면</b>: 오른쪽을 누르면 다음, 왼쪽 1/4을 누르면 이전.</li>
+      <li><b>화면</b>: 아래쪽 <b>◀ 이전 / 다음 ▶</b> 버튼, 또는 가사 오른쪽을 누르면 다음, 왼쪽 1/4을 누르면 이전. <b>⏮ 이 곡 처음</b>은 그 곡 제목으로 돌아가요.</li>
       <li><b>키보드·블루투스 페달</b>: → / 스페이스 / PageDown은 다음, ← / PageUp은 이전.</li>
       <li>같은 기기에서 반주(MR)를 틀면 에어팟 버튼이 반주를 건드려요. 반주는 다른 기기에서 트세요.</li>
       <li>설정 → 에어팟 → <b>자동 착용 감지</b>를 꺼야 주머니에서 눌러도 신호가 와요.</li>
@@ -129,10 +137,16 @@ details li{margin:4px 0}
     <span id="remote"><i></i><span id="remoteTxt">리모컨 대기</span></span>
     <button id="smaller" aria-label="글씨 작게">가−</button>
     <button id="bigger" aria-label="글씨 크게">가+</button>
-    <button id="exit">편집</button>
   </div>
   <div id="view"><div id="cur"></div><div id="next"></div></div>
   <div id="bar"><b></b></div>
+  <div id="ctl">
+    <button id="exit">☰ 곡 목록</button>
+    <button id="restart">⏮ 이 곡 처음</button>
+    <span class="sp"></span>
+    <button id="prev">◀ 이전</button>
+    <button id="nextBtn" class="pri">다음 ▶</button>
+  </div>
 </section>
 <div id="flash"></div>
 
@@ -244,9 +258,6 @@ function go(i){ idx = i; loadRate(); render(); save(); }
 let lastStep = 0;
 function step(d, fromRemote){
   if (!armed) return;
-  const now = Date.now();
-  if (now - lastStep < 180) return;      // 같은 누름이 두 경로로 들어오는 것 방지
-  lastStep = now;
   const p = pages[idx];
   if (d > 0) {
     const n = pages[idx + 1];
@@ -262,7 +273,6 @@ function step(d, fromRemote){
   }
   if (pages[idx] === p) return;          // 맨 끝·맨 처음이라 움직이지 않았으면 표시도 하지 않는다
   const f = $('flash'); f.classList.add('go'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('go')));
-  if (fromRemote) markRemote();
   tick();
 }
 function tick(){
@@ -353,41 +363,44 @@ async function setListen(v){ if (v) await listenStart(); else listenStop(); show
 
 /* 에어팟 등 미디어 버튼: 무음 오디오를 재생해 이 페이지를 '지금 재생 중'으로 만들고 신호를 가로챈다 */
 let audio = null, remoteTimer = 0;
-function silentWav(sec){
-  const rate = 8000, n = rate * sec, b = new ArrayBuffer(44 + n), v = new DataView(b);
-  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-  w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true);
-  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate, true);
-  v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
-  new Uint8Array(b, 44).fill(128);
-  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
-}
-function markRemote(){
-  const r = $('remote'); r.classList.add('on', 'hit'); $('remoteTxt').textContent = '리모컨 신호 받음';
+const SIG = { play: '재생', pause: '정지', nexttrack: '다음 곡', previoustrack: '이전 곡', audio: '오디오 멈춤' };
+let sigCount = 0;
+function markRemote(name){
+  sigCount++;
+  const txt = '신호 받음: ' + (SIG[name] || '버튼') + ' (' + sigCount + '번째)';
+  const r = $('remote'); r.classList.add('on', 'hit'); $('remoteTxt').textContent = txt;
+  $('testTxt').textContent = '✅ ' + txt; $('testTxt').className = 'ok';
   clearTimeout(remoteTimer); remoteTimer = setTimeout(() => r.classList.remove('hit'), 500);
 }
 function keepPlaying(){
-  if (!armed || !audio) return;
+  if (!(armed || testing) || !audio) return;
   audio.play().then(() => { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; }).catch(() => {});
 }
+let testing = false;
 async function armRemote(){
   if (!audio) {
-    audio = new Audio(silentWav(30));
+    audio = new Audio('/assets/silence.m4a');
     audio.loop = true; audio.setAttribute('playsinline', '');
     // 핸들러가 불리지 않고 재생만 멈추는 기기에서도 '다음'으로 처리
-    audio.addEventListener('pause', () => { if (!armed) return; if (Date.now() > quietUntil) step(1, true); keepPlaying(); });
+    audio.addEventListener('pause', () => { if (!(armed || testing)) return; if (Date.now() > quietUntil) remote(1, 'audio'); keepPlaying(); });
   }
+  let ok = true;
   try { await audio.play(); $('remote').classList.add('on'); $('remoteTxt').textContent = '리모컨 준비됨'; }
-  catch (e) { $('remoteTxt').textContent = '리모컨 사용 불가'; }
+  catch (e) { ok = false; $('remoteTxt').textContent = '리모컨 사용 불가'; }
   if ('mediaSession' in navigator) {
     const ms = navigator.mediaSession;
     try { ms.metadata = new MediaMetadata({ title: '가사 프롬프터', artist: '버튼으로 넘기기' }); } catch (e) {}
-    const on = (a, fn) => { try { ms.setActionHandler(a, fn); } catch (e) {} };
-    const nextH = () => { step(1, true); keepPlaying(); };
-    const prevH = () => { step(-1, true); keepPlaying(); };
-    on('play', nextH); on('pause', nextH); on('nexttrack', nextH); on('previoustrack', prevH);
+    const on = (a, d) => { try { ms.setActionHandler(a, () => { remote(d, a); keepPlaying(); }); } catch (e) {} };
+    on('play', 1); on('pause', 1); on('nexttrack', 1); on('previoustrack', -1);
     ms.playbackState = 'playing';
-  }
+  } else ok = false;
+  return ok;
+}
+let lastSig = 0;
+function remote(d, name){
+  const now = Date.now(); if (now - lastSig < 180) return; lastSig = now;   // 같은 누름이 두 경로로 들어오는 것 방지
+  markRemote(name);
+  if (armed) step(d);
 }
 let wake = null;
 async function keepAwake(){
@@ -399,7 +412,7 @@ function start(from){
   pages = parse($('src').value);
   if (!pages.length) { $('src').focus(); return; }
   idx = Math.min(from, pages.length - 1);
-  armed = true; running = false; loadRate();
+  armed = true; running = false; testing = false; sigCount = 0; loadRate();
   $('edit').hidden = true; $('stage').hidden = false;
   armRemote(); keepAwake(); render(); save();
   setListen(mode === 'listen');
@@ -419,6 +432,13 @@ for (const r of document.querySelectorAll('input[name=mode]')) {
 }
 $('bigger').addEventListener('click', e => { e.stopPropagation(); fs = Math.min(160, fs + 6); render(); save(); });
 $('smaller').addEventListener('click', e => { e.stopPropagation(); fs = Math.max(24, fs - 6); render(); save(); });
+$('prev').addEventListener('click', () => step(-1));
+$('nextBtn').addEventListener('click', () => step(1));
+$('restart').addEventListener('click', () => { let i = idx; while (i > 0 && !pages[i].title) i--; running = false; go(i); tick(); });
+$('test').addEventListener('click', async () => {
+  testing = true; sigCount = 0; $('testTxt').className = '';
+  $('testTxt').textContent = (await armRemote()) ? '에어팟을 한 번 눌러 보세요…' : '이 브라우저에서는 리모컨을 쓸 수 없어요';
+});
 $('view').addEventListener('click', e => step(e.clientX < innerWidth / 4 ? -1 : 1));
 addEventListener('keydown', e => {
   if (!armed) return;
