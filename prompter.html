@@ -202,10 +202,10 @@ function updateCount(){
   for (const x of p) {
     if (!x.title || !x.bpm) continue;
     const l = document.createElement('label'), i = document.createElement('input'), sm = document.createElement('small');
-    const orig = Math.round(x.bpm);
-    i.type = 'number'; i.inputMode = 'numeric'; i.min = 40; i.max = 300; i.value = bpms[x.text] || orig;
-    sm.textContent = '원곡 ' + orig + ' BPM';
-    i.addEventListener('change', () => { const v = +i.value; if (v >= 40 && v <= 300) bpms[x.text] = v; else { delete bpms[x.text]; i.value = orig; } save(); });
+    const orig = Math.round(x.bpm), def = Math.round(x.play || x.bpm);
+    i.type = 'number'; i.inputMode = 'numeric'; i.min = 40; i.max = 300; i.value = bpms[x.text] || def;
+    sm.textContent = def !== orig ? `합주 ${def} · 원곡 ${orig} BPM` : '원곡 ' + orig + ' BPM';
+    i.addEventListener('change', () => { const v = +i.value; if (v >= 40 && v <= 300) bpms[x.text] = v; else { delete bpms[x.text]; i.value = def; } save(); });
     l.append(x.text, i, sm); bb.append(l);
   }
 }
@@ -267,7 +267,7 @@ function fit(){
 let t0 = 0, running = false, rate = 1;
 const songTime = () => (performance.now() - t0) / 1000 * rate;
 function setSongTime(x){ t0 = performance.now() - x / rate * 1000; running = true; }
-function loadRate(){ const p = pages[idx]; if (mic) mic.reset(); rate = mode === 'bpm' && p.bpm && bpms[p.song] ? bpms[p.song] / p.bpm : 1; showRate(); }
+function loadRate(){ const p = pages[idx]; if (mic) mic.reset(); rate = !p.bpm || mode === 'manual' ? 1 : ((mode === 'bpm' && bpms[p.song]) || p.play || p.bpm) / p.bpm; showRate(); }      // 박자 듣기도 합주 빠르기에서 출발한다
 function go(i, remote){ const was = pages[idx] && pages[idx].song; idx = i; if (!remote) pushState(); if (pages[idx].song !== was) loadRate(); else showRate(); render(); save(); }
 let lastStep = 0;
 function step(d, fromRemote){
@@ -356,7 +356,8 @@ async function listenStart(){
       const acf = lag => { const a = Math.floor(lag), f = lag - a; let s = 0;
         for (let i = a + 1; i < n; i++) s += o[i] * (o[i - a] * (1 - f) + o[i - a - 1] * f); return s / (n - a); };
       let best = -Infinity, bestR = 1, sum = 0, sq = 0, cnt = 0;
-      for (let r = 0.88; r <= 1.1201; r += 0.001) {
+      const c = (p.play || ref) / ref;      // 합주 빠르기를 가운데 두고 ±12% 안에서 찾는다
+      for (let r = c - 0.12; r <= c + 0.1201; r += 0.001) {
         const P = 60 / (ref * r) * fr, sc = acf(P) + acf(2 * P) + acf(4 * P) + acf(8 * P);
         sum += sc; sq += sc * sc; cnt++; if (sc > best) { best = sc; bestR = r; }
       }

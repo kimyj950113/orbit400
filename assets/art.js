@@ -138,7 +138,8 @@ export function mountArt(canvas, kind) {
   const ctx = canvas.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let w = 0, h = 0, visible = false, raf = 0;
-  const dpr = Math.min(devicePixelRatio || 1, 2);
+  // 큰 인쇄물용: 주소에 ?dpr=8 처럼 붙이면 그림을 그만큼 촘촘하게 그린다
+  const dpr = Math.min(+new URLSearchParams(location.search).get('dpr') || 0, 12) || Math.min(devicePixelRatio || 1, 2);
   function resize() {
     w = canvas.clientWidth; h = canvas.clientHeight;
     canvas.width = Math.max(1, w * dpr); canvas.height = Math.max(1, h * dpr);

@@ -15,7 +15,7 @@ function valid(d) {
 }
 const clean = d => ({
   songs: d.songs.map(s => ({
-    title: s.title, dur: +s.dur || 0, bpm: +s.bpm || 0,
+    title: s.title, dur: +s.dur || 0, bpm: +s.bpm || 0, ...(+s.play ? { play: +s.play } : {}),
     sections: s.sections.map(sec => sec.map(l => {
       const o = { x: l.x };
       if (l.t != null) o.t = l.t;

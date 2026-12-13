@@ -19,12 +19,12 @@
   function buildPages(data){
     const out = [];
     for (const song of (data && data.songs) || []) {
-      const bpm = +song.bpm || 0, dur = +song.dur || 0;
-      out.push({ song: song.title, text: song.title, title: true, bpm });
+      const bpm = +song.bpm || 0, dur = +song.dur || 0, play = +song.play || bpm;      // bpm=원곡, play=우리 밴드가 치는 빠르기
+      out.push({ song: song.title, text: song.title, title: true, bpm, play });
       const T = lineTimes(song); let prevS = -9, prevLast = null;
       for (const sec of song.sections) {
         if (!sec.length) continue;
-        const pg = { song: song.title, dur, bpm, text: sec.map(l => l.x).join('\n'), lines: sec };
+        const pg = { song: song.title, dur, bpm, play, text: sec.map(l => l.x).join('\n'), lines: sec };
         const first = sec.find(l => !l.c && T.get(l) != null);
         if (first) {
           const t = T.get(first); let s = t - 0.8;
