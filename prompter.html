@@ -63,7 +63,7 @@ details li{margin:4px 0}
 #remote i{width:10px;height:10px;border-radius:50%;background:var(--dim)}
 #remote.on i{background:var(--ok)}
 #remote.hit i{background:var(--yellow);box-shadow:0 0 0 6px rgba(255,214,10,.25)}
-#view{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:3vh 5vw;overflow:hidden}
+#view{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:3vh 3vw;overflow:hidden}
 #cur{font-size:var(--fs);font-weight:800;line-height:1.32;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 #cur div{padding-left:.7em;text-indent:-.7em}
 #cur div+div{margin-top:.18em}
@@ -246,9 +246,15 @@ function render(){
 }
 // 한 장이 화면보다 길면 그 장만 글씨를 줄여서 잘리지 않게 한다
 function fit(){
-  const v = $('view'); let s = fs;
-  document.documentElement.style.setProperty('--fs', s + 'px');
-  while (v.scrollHeight > v.clientHeight + 1 && s > 22) { s -= 2; document.documentElement.style.setProperty('--fs', s + 'px'); }
+  const v = $('view'), root = document.documentElement.style, set = x => root.setProperty('--fs', x + 'px');
+  const wraps = s => [...$('cur').children].some(d => d.offsetHeight > s * 1.32 * 1.5);   // 한 줄이 두 줄로 꺾였는지
+  let s = fs; set(s);
+  // 1) 한 줄이 애매하게 꺾이면 그 장만 글씨를 줄여 한 줄에 넣는다 (너무 작아지면 포기하고 원래 크기로 꺾는다)
+  const floor = Math.max(30, Math.round(fs * 0.62));
+  while (wraps(s) && s > floor) { s -= 2; set(s); }
+  if (wraps(s)) { s = fs; set(s); }
+  // 2) 장이 화면보다 길면 잘리지 않을 때까지 줄인다
+  while (v.scrollHeight > v.clientHeight + 1 && s > 22) { s -= 2; set(s); }
 }
 /* 자동 넘김: 곡 제목 화면에서 누르면 곡 시계가 0초부터 돌고, 장마다 정해진 시각에 넘어간다.
    도중에 누르면 그 순간을 기준으로 시계를 다시 맞춘다. */
