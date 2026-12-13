@@ -490,15 +490,21 @@ function start(from){
   idx = Math.min(from, pages.length - 1);
   armed = true; running = false; testing = false; sigCount = 0; following = false; lastSeq = 0; joined = false; loadRate();
   $('edit').hidden = true; $('stage').hidden = false;
+  try { if (!(history.state && history.state.stage)) history.pushState({ stage: true }, ''); } catch (e) {}
   armRemote(); keepAwake(); render(); save();
   setListen(mode === 'listen');
 }
 $('start').addEventListener('click', () => start(0));
-$('exit').addEventListener('click', e => {
-  e.stopPropagation();
+// 곡 목록으로 나가기. 브라우저 '뒤로'(버튼·화면 밀기)로도 똑같이 나가도록 기록을 한 칸 쌓아 둔다.
+function leave(){
   armed = false; running = false; listenStop(); if (audio) audio.pause(); if (wake) { wake.release().catch(() => {}); wake = null; }
   $('stage').hidden = true; $('edit').hidden = false;
+}
+$('exit').addEventListener('click', e => {
+  e.stopPropagation();
+  if (history.state && history.state.stage) history.back(); else leave();
 });
+addEventListener('popstate', () => { if (armed) leave(); });
 $('slow').addEventListener('click', e => { e.stopPropagation(); setRate(-1); });
 $('fast').addEventListener('click', e => { e.stopPropagation(); setRate(1); });
 for (const r of document.querySelectorAll('input[name=mode]')) {
