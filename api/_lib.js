@@ -4,6 +4,11 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 export const PRICE = 7000;
 export const MAX_QTY = 10;
 
+// 입금은 됐는데 사이트 신청이 없는 사람. 관리자 목록 맨 위에 고정으로 보인다.
+export const UNMATCHED = [
+  { name: '윤형진', qty: 1, amount: 7000, at: '11/27 14:44', note: '사이트 신청 없음 · 연락처 모름 · 당일 이름 확인 후 입장' },
+];
+
 // 공연 통장에서 나간 돈. 관리자 화면에서만 보인다. 새로 나가면 여기에 한 줄 추가.
 export const EXPENSES = [
   { item: '녹음비', amount: 30000, note: '믹서 라이브 녹음' },
