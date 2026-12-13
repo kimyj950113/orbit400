@@ -68,17 +68,15 @@ details li{margin:4px 0}
 #cur{font-size:var(--fs);font-weight:800;line-height:1.32;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 #cur div{padding-left:.7em;text-indent:-.7em}
 #cur div+div{margin-top:.18em}
-#next div{padding-left:.7em;text-indent:-.7em}
+#next div,#prevLine div{padding-left:.7em;text-indent:-.7em}
 .cho{color:#4db3ff}
-#next .cho{color:#2f6f9e}
-#next.ready .cho{color:#4db3ff}
 #view>*{flex:none}
-#prevLine{font-size:calc(var(--fs)*.42);font-weight:600;line-height:1.3;color:var(--dim);margin-bottom:2.5vh;padding-bottom:2vh;border-bottom:1px dashed var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prevLine{font-size:var(--fs);font-weight:800;line-height:1.32;color:#fff;margin-bottom:2vh;padding-bottom:1.6vh;border-bottom:1px dashed #3a3a4c;word-break:keep-all;overflow-wrap:anywhere}
 #prevLine:empty{display:none}
-#prevLine .cho{color:#2f6f9e}
+#cur{color:#eaff00}
 #cur.title{color:var(--yellow)}
-#next{margin-top:2.5vh;padding-top:2vh;border-top:1px dashed var(--line);font-size:calc(var(--fs)*.42);font-weight:600;line-height:1.35;color:var(--dim);white-space:pre-wrap;word-break:keep-all;max-height:22vh;overflow:hidden}
-#next.ready{color:var(--fg);font-size:calc(var(--fs)*.8);font-weight:800;max-height:none;border-top-style:solid}
+#next{margin-top:2vh;padding-top:1.6vh;border-top:1px dashed #3a3a4c;font-size:var(--fs);font-weight:800;line-height:1.32;color:#fff;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
+#next.ready{border-top-style:solid}
 #cur.title{font-size:calc(var(--fs)*.6)}
 #ctl{display:flex;gap:10px;align-items:center;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
 #ctl .sp{flex:1}
@@ -277,7 +275,7 @@ function render(){
 // 한 장이 화면보다 길면 그 장만 글씨를 줄여서 잘리지 않게 한다
 function fit(){
   const v = $('view'), root = document.documentElement.style, set = x => root.setProperty('--fs', x + 'px');
-  const wraps = s => [...$('cur').children].some(d => d.offsetHeight > s * 1.32 * 1.5);   // 한 줄이 두 줄로 꺾였는지
+  const wraps = s => [...$('prevLine').children, ...$('cur').children, ...$('next').children].some(d => d.offsetHeight > s * 1.32 * 1.5);   // 한 줄이 두 줄로 꺾였는지
   let s = fs; set(s);
   // 1) 한 줄이 애매하게 꺾이면 그 장만 글씨를 줄여 한 줄에 넣는다 (너무 작아지면 포기하고 원래 크기로 꺾는다)
   const floor = Math.max(30, Math.round(fs * 0.62));
