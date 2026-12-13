@@ -3,6 +3,13 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 
 export const PRICE = 7000;
 export const MAX_QTY = 10;
+
+// 공연 통장에서 나간 돈. 관리자 화면에서만 보인다. 새로 나가면 여기에 한 줄 추가.
+export const EXPENSES = [
+  { item: '녹음비', amount: 30000, note: '믹서 라이브 녹음' },
+  { item: '포스터 프린트', amount: 25300, note: '인쇄 20,000 + 배송비 5,300' },
+  { item: '티켓 출력', amount: 72600, note: '120장' },
+];
 const P = 'l1220:';
 
 let redis;

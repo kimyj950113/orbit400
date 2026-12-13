@@ -29,6 +29,14 @@ main{padding-block:22px 60px}
 .stat small{display:block;font-family:var(--f-dot);font-size:11px;letter-spacing:.16em;color:var(--ink-2)}
 .stat b{font-family:var(--f-disp);font-size:28px;font-variant-numeric:tabular-nums}
 .stat.hl{background:var(--yellow)}
+.exp{border:2.5px solid var(--ink);border-radius:14px;background:#fff;padding:10px 14px;margin-bottom:18px}
+.exp summary{cursor:pointer;font-weight:700}
+.exp summary b{font-variant-numeric:tabular-nums;margin-left:6px}
+.exp table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+.exp td{padding:7px 4px;border-top:1.5px dashed var(--ink-2)}
+.exp td.n{color:var(--ink-2)}
+.exp td.a{text-align:right;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.exp tr.t td{border-top:2.5px solid var(--ink);font-weight:800}
 .tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
 .tools input{font:inherit;font-size:16px;padding:9px 14px;border:2.5px solid var(--ink);border-radius:999px;min-width:0;flex:1 1 200px;background:#fff}
 .filt{display:flex;gap:6px;flex-wrap:wrap}
@@ -92,7 +100,7 @@ const $ = s => document.querySelector(s);
 const app = $('#app');
 const toast = msg => { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2200); };
 let PW = ''; try { PW = sessionStorage.getItem('live1220.pw') || ''; } catch {}
-let orders = [], filter = 'all', q = '', tab = 'orders', role = 'admin';
+let orders = [], expenses = [], filter = 'all', q = '', tab = 'orders', role = 'admin';
 const S = { pending: ['입금 대기', 'var(--warn)'], paid: ['입금 확인', 'var(--ok)'], checked: ['입장 완료', 'var(--t4)'], canceled: ['취소', 'var(--ink-2)'] };
 const fmt = ms => ms ? new Date(ms).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
 const phoneFmt = p => p ? p.replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3') : '';
@@ -112,7 +120,7 @@ function showLogin(msg = '') {
     <div class="err" style="color:var(--bad);font-weight:600">${esc(msg)}</div><button class="btn">들어가기</button></form>`;
   $('#lf').onsubmit = async e => {
     e.preventDefault(); PW = $('#pw').value;
-    try { const j = await api('GET'); if (!j.ok) throw new Error(j.error); try { sessionStorage.setItem('live1220.pw', PW); } catch {} orders = j.orders; role = j.role || 'admin'; start(); }
+    try { const j = await api('GET'); if (!j.ok) throw new Error(j.error); try { sessionStorage.setItem('live1220.pw', PW); } catch {} orders = j.orders; expenses = j.expenses || []; role = j.role || 'admin'; start(); }
     catch (ex) { showLogin(ex.message || '비밀번호가 맞지 않아요.'); }
   };
 }
@@ -123,13 +131,13 @@ function start() {
   document.querySelector('.bar .logo').innerHTML = ro ? 'ORβIT<b>★</b>VIEW <small class="ro">보기 전용</small>' : 'ORβIT<b>★</b>STAFF';
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x === b)); draw(); });
   draw();
-  setInterval(async () => { if (tab === 'orders' && !document.hidden) { try { const j = await api('GET'); if (j.ok) { orders = j.orders; drawList(); drawStats(); if (!($('#qn')?.value)) drawQuick(); } } catch {} } }, 20000);
+  setInterval(async () => { if (tab === 'orders' && !document.hidden) { try { const j = await api('GET'); if (j.ok) { orders = j.orders; expenses = j.expenses || expenses; drawList(); drawStats(); if (!($('#qn')?.value)) drawQuick(); } } catch {} } }, 20000);
 }
 
 function draw() {
   stopCam();
   if (tab === 'orders') {
-    app.innerHTML = `<div class="stats" id="stats"></div>
+    app.innerHTML = `<div class="stats" id="stats"></div><div id="exp"></div>
       ${role !== 'admin' ? '' : `<form class="quick" id="qf" autocomplete="off"><div class="qh"><label for="qn">빠른 입금 확인</label><small id="qcount"></small></div>
         <input id="qn" placeholder="입금자명 입력 또는 입금 알림 붙여넣기" enterkeyhint="done"><div class="qm" id="qm"></div></form>`}
       <div class="tools"><input id="q" placeholder="이름·입금자·전화번호 검색" value="${esc(q)}" aria-label="검색"><div class="filt" id="filt">
@@ -161,14 +169,20 @@ function drawStats() {
   const live = orders.filter(o => o.status !== 'canceled');
   const sum = (arr, f) => arr.reduce((a, o) => a + f(o), 0);
   const paid = live.filter(o => o.status !== 'pending');
+  const out = expenses.reduce((a, e) => a + e.amount, 0);
   const s = [
     ['신청', `${live.length}건 · ${sum(live, o => o.qty)}명`],
     ['입금 대기', `${sum(live.filter(o => o.status === 'pending'), o => o.qty)}명`],
     ['입금 확인', `${sum(paid, o => o.qty)}명`, true],
     ['입장', `${sum(live.filter(o => o.status === 'checked'), o => o.qty)} / ${sum(paid, o => o.qty)}명`],
     ['입금액', won(sum(paid, o => o.amount))],
+    ['출금액', won(out)],
+    ['잔액', won(sum(paid, o => o.amount) - out)],
   ];
   const el = $('#stats'); if (el) el.innerHTML = s.map(([k, v, h]) => `<div class="stat${h ? ' hl' : ''}"><small>${k}</small><b>${v}</b></div>`).join('');
+  const ex = $('#exp'); if (ex) ex.innerHTML = !expenses.length ? '' : `<details class="exp" ${ex.querySelector('details')?.open === false ? '' : 'open'}><summary>출금 내역 <b>${expenses.length}건 · ${won(out)}</b></summary>
+    <table>${expenses.map(e => `<tr><td>${esc(e.item)}</td><td class="n">${esc(e.note || '')}</td><td class="a">${won(e.amount)}</td></tr>`).join('')}
+    <tr class="t"><td>합계</td><td></td><td class="a">${won(out)}</td></tr></table></details>`;
 }
 
 function drawList() {
@@ -292,7 +306,7 @@ async function handleCode(text) {
   if (j.ok) setTimeout(() => { if (!res.hidden) next(); }, 2500);
 }
 
-if (PW) api('GET').then(j => { if (j.ok) { orders = j.orders; role = j.role || 'admin'; start(); } else showLogin(); }).catch(() => showLogin());
+if (PW) api('GET').then(j => { if (j.ok) { orders = j.orders; expenses = j.expenses || []; role = j.role || 'admin'; start(); } else showLogin(); }).catch(() => showLogin());
 else showLogin();
 </script>
 </body>
