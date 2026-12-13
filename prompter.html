@@ -64,6 +64,10 @@ details li{margin:4px 0}
 #cur{font-size:var(--fs);font-weight:800;line-height:1.32;white-space:pre-wrap;word-break:keep-all;overflow-wrap:anywhere}
 #cur div{padding-left:.7em;text-indent:-.7em}
 #cur div+div{margin-top:.18em}
+#next div{padding-left:.7em;text-indent:-.7em}
+.cho{color:#4db3ff}
+#next .cho{color:#2f6f9e}
+#next.ready .cho{color:#4db3ff}
 #cur.title{color:var(--yellow)}
 #next{margin-top:4vh;padding-top:3vh;border-top:1px dashed var(--line);font-size:calc(var(--fs)*.5);font-weight:600;line-height:1.35;color:var(--dim);white-space:pre-wrap;word-break:keep-all;max-height:22vh;overflow:hidden}
 #next.ready{color:var(--fg);font-size:calc(var(--fs)*.8);font-weight:800;max-height:none;border-top-style:solid}
@@ -98,7 +102,7 @@ details li{margin:4px 0}
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
   <details>
     <summary>가사 편집</summary>
-    <p style="margin-top:10px"><code># 곡 제목</code> 줄이 곡의 시작, <b>빈 줄</b>이 장 구분이에요. 고친 내용은 이 기기에만 저장돼요.</p>
+    <p style="margin-top:10px"><code># 곡 제목</code> 줄이 곡의 시작, <b>빈 줄</b>이 장 구분이에요. <code>{ }</code> 안은 코러스로 파랗게 보여요. 고친 내용은 이 기기에만 저장돼요.</p>
     <textarea id="src" spellcheck="false" placeholder="# 첫 번째 곡
 
 첫 소절 첫 줄
@@ -230,13 +234,24 @@ $('src').addEventListener('input', () => { updateCount(); save(); });
 for (const id of ['hide', 'per']) $(id).addEventListener('change', () => { updateCount(); save(); });
 updateCount();
 
+// 한 줄씩 div로 넣고, {..} 안(코러스)은 파란색으로 칠한다
+function fill(el, text){
+  el.textContent = '';
+  for (const l of text.split(String.fromCharCode(10))) {
+    const d = document.createElement('div');
+    l.split(/\{([^}]*)\}/).forEach((part, k) => {
+      if (!part) return;
+      if (k % 2) { const sp = document.createElement('span'); sp.className = 'cho'; sp.textContent = part; d.append(sp); } else d.append(part);
+    });
+    el.append(d);
+  }
+}
 function render(){
   const p = pages[idx], n = pages[idx + 1];
-  $('cur').textContent = '';
-  for (const l of p.text.split(String.fromCharCode(10))) { const d = document.createElement('div'); d.textContent = l; $('cur').append(d); }
+  fill($('cur'), p.text);
   $('cur').classList.toggle('title', !!p.title);
   $('next').classList.toggle('ready', !!p.title);
-  $('next').textContent = n ? (n.title ? '▶ ' + n.text : n.text) : '— 끝 —';
+  fill($('next'), n ? (n.title ? '▶ ' + n.text : n.text) : '— 끝 —');
   $('song').textContent = p.song || '';
   $('pos').textContent = `${idx + 1} / ${pages.length}`;
   document.documentElement.style.setProperty('--fs', fs + 'px');
@@ -333,8 +348,8 @@ async function listenStart(){
       const acf = lag => { const a = Math.floor(lag), f = lag - a; let s = 0;
         for (let i = a + 1; i < n; i++) s += o[i] * (o[i - a] * (1 - f) + o[i - a - 1] * f); return s / (n - a); };
       let best = -1, bestR = 1, sum = 0, cnt = 0;
-      for (let r = 0.88; r <= 1.1201; r += 0.0025) {
-        const P = 60 / (ref * r) * fr, sc = acf(P) + acf(2 * P) + acf(4 * P);
+      for (let r = 0.88; r <= 1.1201; r += 0.001) {
+        const P = 60 / (ref * r) * fr, sc = acf(P) + acf(2 * P) + acf(4 * P) + acf(8 * P);
         sum += sc; cnt++; if (sc > best) { best = sc; bestR = r; }
       }
       const conf = best / (sum / cnt + 1e-9);
