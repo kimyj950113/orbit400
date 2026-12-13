@@ -20,7 +20,7 @@ export default async function handler(req, res) {
     }
     if (req.method !== 'GET') return res.status(405).json({ error: 'METHOD' });
     if (Date.now() - checked > 600) { cache = await db().get(KEY); checked = Date.now(); }
-    return res.status(200).json(cache || {});
+    return res.status(200).json({ ...(cache || {}), now: Date.now() });
   } catch (e) {
     return res.status(500).json({ error: 'SERVER' });
   }

@@ -49,7 +49,8 @@ summary{cursor:pointer;color:var(--fg);font-weight:700}
 details li{margin:4px 0}
 
 /* 무대 화면 */
-#stage{position:fixed;inset:0;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#stage{position:fixed;inset:0;-webkit-touch-callout:none;display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+@supports (height:100dvh){#stage{bottom:auto;height:100dvh}}
 #top{display:flex;align-items:center;gap:12px;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top));border-bottom:1px solid var(--line);font-size:15px}
 #song{font-weight:800;color:var(--yellow);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pos{color:var(--dim);white-space:nowrap}
@@ -83,6 +84,31 @@ details li{margin:4px 0}
 #ctl .sp{flex:1}
 #ctl button{font-size:18px;font-weight:700;padding:14px 20px;min-height:56px;white-space:nowrap}
 #nextBtn{min-width:170px;font-size:20px}
+#checkOut{list-style:none;padding:0;margin:10px 0 0;font-size:15px;line-height:1.9}
+#checkOut .ok{color:var(--ok)}
+#checkOut .bad{color:var(--red)}
+#checkOut .warn{color:var(--yellow)}
+/* 좁은 화면(아이폰): 버튼이 화면 밖으로 밀리지 않게 */
+#ctl button{flex:0 1 auto;min-width:0}
+#top{flex-wrap:wrap;row-gap:6px}
+#song{max-width:45vw}
+@media (max-width:700px){
+  #ctl{gap:6px;padding-left:8px;padding-right:8px}
+  #ctl button{font-size:15px;padding:12px 10px;min-height:52px}
+  #ctl .sp{flex:0 0 2px}
+  #exit,#restart{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+  #prev{flex:1 1 0}
+  #nextBtn{flex:2 1 0;min-width:0;font-size:17px}
+  #top{font-size:13px;gap:8px;padding:6px 10px}
+  #top button{padding:6px 10px;font-size:13px}
+  #wait{font-size:14px}
+}
+@media (max-height:480px){
+  #ctl button{min-height:44px;padding-top:8px;padding-bottom:8px}
+  #top{padding-top:4px;padding-bottom:4px}
+  #view{padding-top:1vh;padding-bottom:1vh}
+  #prevLine,#next:not(.ready){display:none}
+}
 #testRow{align-items:center}
 #testTxt{font-size:15px;color:#a9a9bb}
 #testTxt.ok{color:var(--ok);font-weight:700}
@@ -108,6 +134,8 @@ details li{margin:4px 0}
   <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기</b><small>이걸 켠 기기끼리 같은 장을 보여 줘요. 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
+  <div class="row" id="checkRow"><button id="check">기기 점검</button><span class="sp"></span></div>
+  <ul id="checkOut" hidden></ul>
   <details>
     <summary>넘기는 방법</summary>
     <ul>
@@ -147,7 +175,8 @@ details li{margin:4px 0}
 const $ = id => document.getElementById(id);
 const KEY = 'prompter.v3';
 const BASE = window.LYRICS || '';
-const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
 let mode = saved.mode || 'listen', auto = mode !== 'manual';
 const bpms = saved.bpms || {};        // 'BPM 정해서 진행'에서 곡별로 정한 BPM
 let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
@@ -193,7 +222,7 @@ function parse(text){
   flush();
   return out;
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, sync: $('sync').checked })); }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, sync: $('sync').checked })); } catch (e) {} }
 function updateCount(){
   const p = parse(BASE), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
@@ -231,6 +260,7 @@ function fill(el, text){
     el.append(d);
   }
 }
+function peek(L){ const i = L.findIndex(l => !/^\([^a-zA-Z]*\)$/.test(l)); return i > 0 ? L.slice(0, i).join(' ') + ' ' + L[i] : L[0]; }
 function render(){
   const p = pages[idx], n = pages[idx + 1];
   fill($('cur'), p.text);
@@ -238,7 +268,7 @@ function render(){
   $('next').classList.toggle('ready', !!p.title);
   const NL = String.fromCharCode(10), b = pages[idx - 1];
   fill($('prevLine'), !p.title && b && !b.title ? b.text.split(NL).pop() : '');
-  fill($('next'), !n ? '— 끝 —' : n.title ? '▶ ' + n.text : p.title ? n.text : n.text.split(NL).find(l => !/^\(/.test(l)) || n.text.split(NL)[0]);
+  fill($('next'), !n ? '— 끝 —' : n.title ? '▶ ' + n.text : p.title ? n.text : peek(n.text.split(NL)));
   $('song').textContent = p.song || '';
   $('pos').textContent = `${idx + 1} / ${pages.length}`;
   document.documentElement.style.setProperty('--fs', fs + 'px');
@@ -254,7 +284,7 @@ function fit(){
   while (wraps(s) && s > floor) { s -= 2; set(s); }
   if (wraps(s)) { s = fs; set(s); }
   // 2) 장이 화면보다 길면 잘리지 않을 때까지 줄인다
-  while (v.scrollHeight > v.clientHeight + 1 && s > 22) { s -= 2; set(s); }
+  while (v.scrollHeight > v.clientHeight + 1 && s > 14) { s -= 2; set(s); }
 }
 /* 자동 넘김: 곡 제목 화면에서 누르면 곡 시계가 0초부터 돌고, 장마다 정해진 시각에 넘어간다.
    도중에 누르면 그 순간을 기준으로 시계를 다시 맞춘다. */
@@ -267,6 +297,7 @@ let lastStep = 0;
 function step(d, fromRemote){
   if (!armed) return;
   const p = pages[idx]; following = false;
+  if (mic && mic.ctx.state !== 'running') mic.ctx.resume().catch(() => {});
   if (d > 0) {
     const n = pages[idx + 1];
     if (n) {
@@ -290,7 +321,7 @@ function tick(){
   if (!auto || !running || p.t == null) { w.textContent = ''; bar.style.width = ((idx + 1) / pages.length * 100) + '%'; return; }
   const st = songTime();
   if (n && !n.title && n.s != null && st >= n.s) { go(idx + 1); return tick(); }
-  if (n && n.title && p.dur && st >= p.dur + 1) { running = false; go(idx + 1); return tick(); }
+  if (n && n.title && p.dur && st >= p.dur + 8) { running = false; go(idx + 1); return tick(); }
   w.textContent = st < p.t - 1 ? '♪ ' + Math.ceil(p.t - st) : '';
   const from = p.s != null ? p.s : p.t, to = n && !n.title && n.s != null ? n.s : (p.dur || from + 20);
   bar.style.width = Math.max(0, Math.min(100, (st - from) / (to - from) * 100)) + '%';
@@ -308,9 +339,11 @@ let mic = null, quietUntil = 0, liveBpm = 0, lastGood = 0;
 const HOP = 128, WIN = 12;
 async function listenStart(){
   if (mic) return true;
+  let ctx = null;
   try {
     quietUntil = Date.now() + 4000;       // 마이크가 켜지며 무음 오디오가 잠깐 멈춰도 '다음'으로 치지 않는다
     const want = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
     let stream = await navigator.mediaDevices.getUserMedia({ audio: want });
     // 에어팟 마이크가 잡혔으면 기기 내장 마이크로 바꾼다 (에어팟은 주머니 속이고, 통화 모드로 바뀌면 버튼이 달라질 수 있다)
     const bt = /airpods|bluetooth|hands-?free|headset/i;
@@ -318,7 +351,7 @@ async function listenStart(){
       const alt = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && d.label && !bt.test(d.label));
       if (alt) { stream.getTracks().forEach(t => t.stop()); stream = await navigator.mediaDevices.getUserMedia({ audio: { ...want, deviceId: { exact: alt.deviceId } } }); }
     }
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state !== 'running') ctx.resume().catch(() => {});
     const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(2048, 1, 1), mute = ctx.createGain();
     mute.gain.value = 0;
     const fr = ctx.sampleRate / HOP, N = Math.round(fr * WIN), env = new Float32Array(N);
@@ -361,9 +394,9 @@ async function listenStart(){
       showRate();
     }
     src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
-    mic = { stream, ctx, reset: () => { hist.length = 0; liveBpm = 0; } };
+    mic = { stream, ctx, reset: () => { hist.length = 0; liveBpm = 0; filled = 0; since = 0; } };
     return true;
-  } catch (e) { mic = null; return false; }
+  } catch (e) { mic = null; if (ctx) ctx.close().catch(() => {}); return false; }
 }
 function listenStop(){ if (!mic) return; mic.stream.getTracks().forEach(t => t.stop()); mic.ctx.close().catch(() => {}); mic = null; liveBpm = 0; }
 const MODES = { listen: '박자 듣는 중', bpm: 'BPM 설정', manual: '수동' };
@@ -374,12 +407,17 @@ function showRate(){
   $('rate').textContent = mode === 'manual' || !ref ? '' : mode === 'bpm' ? '♩' + Math.round(ref * rate)
     : (liveBpm ? '♩' + Math.round(liveBpm) : mic ? '박자 찾는 중' : '') + ' · ' + Math.round(rate * 100) + '%';
 }
-async function setListen(v){ if (v) await listenStart(); else listenStop(); showRate(); }
+let listenBusy = false;
+async function setListen(v){
+  if (!v) listenStop();
+  else if (!listenBusy) { listenBusy = true; try { await listenStart(); } finally { listenBusy = false; } if (!armed || mode !== 'listen') listenStop(); }   // 켜지는 사이에 나갔으면 다시 끈다
+  showRate();
+}
 
 /* 여러 기기 동기화: 누르거나 자동으로 넘어간 기기가 장 번호를 올리고, 나머지 기기는 그걸 따라간다.
    따라가는 기기는 자기 시계를 멈추고, 그 기기에서 직접 누르면 그 기기가 다시 주도한다. */
 const myId = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
-let lastSeq = 0, following = false, polling = false;
+let lastSeq = 0, following = false, polling = false, joined = false;
 function pushState(){
   if (!armed || !$('sync').checked) return;
   fetch('/api/prompter', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
@@ -391,6 +429,7 @@ async function pollState(){
   polling = true;
   try {
     const s = await (await fetch('/api/prompter', { cache: 'no-store' })).json();
+    if (armed && !joined) { joined = true; if (s.seq && s.now - s.seq > 60000) lastSeq = Math.max(lastSeq, s.seq); }   // 오래된 기록은 따라가지 않는다
     if (armed && s.seq > lastSeq) {
       lastSeq = s.seq;
       if (s.id !== myId && s.n === pages.length && s.idx !== idx) { running = false; following = true; go(s.idx, true); tick(); }
@@ -451,7 +490,7 @@ function start(from){
   pages = parse(BASE);
   if (!pages.length) return;
   idx = Math.min(from, pages.length - 1);
-  armed = true; running = false; testing = false; sigCount = 0; following = false; lastSeq = Date.now() - 60000; loadRate();
+  armed = true; running = false; testing = false; sigCount = 0; following = false; lastSeq = 0; joined = false; loadRate();
   $('edit').hidden = true; $('stage').hidden = false;
   armRemote(); keepAwake(); render(); save();
   setListen(mode === 'listen');
@@ -472,19 +511,36 @@ $('bigger').addEventListener('click', e => { e.stopPropagation(); fs = Math.min(
 $('smaller').addEventListener('click', e => { e.stopPropagation(); fs = Math.max(24, fs - 6); render(); save(); });
 $('prev').addEventListener('click', () => step(-1));
 $('nextBtn').addEventListener('click', () => step(1));
-$('restart').addEventListener('click', () => { let i = idx; while (i > 0 && !pages[i].title) i--; running = false; go(i); tick(); });
+$('restart').addEventListener('click', () => { let i = idx; while (i > 0 && !pages[i].title) i--; running = false; following = false; go(i); tick(); });
 $('test').addEventListener('click', async () => {
   testing = true; sigCount = 0; $('testTxt').className = '';
   $('testTxt').textContent = (await armRemote()) ? '에어팟을 한 번 눌러 보세요…' : '이 브라우저에서는 리모컨을 쓸 수 없어요';
 });
+$('check').addEventListener('click', async () => {
+  const out = $('checkOut'); out.hidden = false; out.textContent = '';
+  const add = (cls, txt) => { const li = document.createElement('li'); li.className = cls; li.textContent = ({ ok: '✅ ', bad: '❌ ', warn: '⚠️ ' })[cls] + txt; out.append(li); };
+  const p = parse(BASE), songs = p.filter(x => x.title).length;
+  add(songs && p.length > songs ? 'ok' : 'bad', `가사: ${songs}곡 ${p.length}장`);
+  add('wakeLock' in navigator ? 'ok' : 'warn', '화면 꺼짐 방지' + ('wakeLock' in navigator ? '' : ': 지원 안 됨 — 설정에서 자동 잠금을 "안 함"으로 바꾸세요'));
+  add('mediaSession' in navigator ? 'ok' : 'bad', '에어팟 버튼 받기' + ('mediaSession' in navigator ? ': 가능 (실제 신호는 위의 버튼 테스트로 확인)' : ': 이 브라우저는 지원 안 됨'));
+  try { const r = await fetch('/assets/silence.m4a', { method: 'HEAD', cache: 'no-store' }); add(r.ok ? 'ok' : 'bad', '리모컨용 오디오 파일' + (r.ok ? '' : ': 불러오지 못함')); } catch (e) { add('bad', '리모컨용 오디오 파일: 인터넷 연결 확인'); }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) add('bad', '마이크: 이 브라우저는 지원 안 됨 (박자 듣기 불가)');
+  else { let st = ''; try { st = (await navigator.permissions.query({ name: 'microphone' })).state; } catch (e) {}
+    add(st === 'denied' ? 'bad' : 'ok', '마이크: ' + (st === 'granted' ? '허용됨' : st === 'denied' ? '차단됨 — 사파리 설정에서 마이크를 허용하세요' : '시작할 때 허용을 물어봐요')); }
+  try { const t = performance.now(), r = await fetch('/api/prompter', { cache: 'no-store' }); await r.json(); const ms = Math.round(performance.now() - t);
+    add(r.ok ? (ms < 800 ? 'ok' : 'warn') : 'bad', `같이 보기 서버: ${r.ok ? '응답 ' + ms + 'ms' + (ms < 800 ? '' : ' (느림 — 따라오는 화면이 늦을 수 있어요)') : '오류'}`); }
+  catch (e) { add('bad', '같이 보기 서버: 연결 안 됨 (인터넷 확인). 혼자 쓰는 데는 문제없어요'); }
+});
 $('view').addEventListener('click', e => step(e.clientX < innerWidth / 2 ? -1 : 1));
 addEventListener('keydown', e => {
   if (!armed) return;
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); step(1); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); step(-1); }
-  else if (e.key === 'Home') { running = false; go(0); }
+  else if (e.key === 'Home') { running = false; following = false; go(0); }
 });
 addEventListener('resize', () => { if (armed) render(); });
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => { if (armed) e.preventDefault(); });
 </script>
 </body>
 </html>
