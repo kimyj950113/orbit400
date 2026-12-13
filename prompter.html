@@ -35,6 +35,9 @@ button.pri{background:var(--yellow);color:#14131c;border-color:var(--yellow);fon
 #modes label{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer}
 #modes input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
 #modes small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+#syncRow{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer;margin-top:10px}
+#syncRow input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
+#syncRow small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
 #bpms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
 #bpms label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#d5d5e2}
 #bpms small{color:var(--dim)}
@@ -102,6 +105,7 @@ details li{margin:4px 0}
     <label><input type="radio" name="mode" value="manual"><span><b>전부 수동</b><small>누를 때만 넘어가요</small></span></label>
   </div>
   <div id="bpms" hidden></div>
+  <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기</b><small>이걸 켠 기기끼리 같은 장을 보여 줘요. 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
   <details>
@@ -130,7 +134,7 @@ details li{margin:4px 0}
       <li><b>누르면 항상 다음 장</b>으로 넘어가고, 그 장 첫 줄에 시계가 다시 맞춰져요. 자동이 밀렸을 때 다음 절 첫 줄 직전에 한 번 누르면 돼요. 'BPM 정해서 진행'일 땐 상단 − / +로 1 BPM씩 바꿀 수 있어요.</li>
       <li><b>박자 듣고 진행</b>: 아이패드 마이크로 드럼 박자를 재서 곡 속도를 따라가요. 상단에 <code>♩190 · 95%</code>처럼 잰 BPM과 속도가 보여요. 위치(몇 절인지)는 못 맞추니, 구성이 달라졌을 땐 한 번 눌러 주세요.</li>
       <li><b>에어팟</b>: 한 번 또는 두 번 누르면 다음, 세 번 누르면 이전. 에어팟이 이 기기에 연결된 상태에서 '시작'을 눌러야 해요.</li>
-      <li><b>화면</b>: 아래쪽 <b>◀ 이전 / 다음 ▶</b> 버튼, 또는 가사 오른쪽을 누르면 다음, 왼쪽 1/4을 누르면 이전. <b>⏮ 이 곡 처음</b>은 그 곡 제목으로 돌아가요.</li>
+      <li><b>화면</b>: 아래쪽 <b>◀ 이전 / 다음 ▶</b> 버튼, 또는 가사 화면 오른쪽 절반을 누르면 다음, 왼쪽 절반을 누르면 이전. <b>⏮ 이 곡 처음</b>은 그 곡 제목으로 돌아가요.</li>
       <li><b>키보드·블루투스 페달</b>: → / 스페이스 / PageDown은 다음, ← / PageUp은 이전.</li>
       <li>같은 기기에서 반주(MR)를 틀면 에어팟 버튼이 반주를 건드려요. 반주는 다른 기기에서 트세요.</li>
       <li>설정 → 에어팟 → <b>자동 착용 감지</b>를 꺼야 주머니에서 눌러도 신호가 와요.</li>
@@ -169,6 +173,7 @@ const bpms = saved.bpms || {};        // 'BPM 정해서 진행'에서 곡별로 
 let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
 $('src').value = saved.text != null ? saved.text : BASE;
+$('sync').checked = !!saved.sync; $('sync').addEventListener('change', save);
 $('hide').checked = !!saved.hide; $('per').value = saved.per || '0';
 
 const JA = /[\u3040-\u30ff\u3400-\u9fff]/;
@@ -210,7 +215,7 @@ function parse(text){
   flush();
   return out;
 }
-function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value === BASE ? null : $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value, mode, bpms })); }
+function save(){ localStorage.setItem(KEY, JSON.stringify({ text: $('src').value === BASE ? null : $('src').value, fs, idx, hide: $('hide').checked, per: $('per').value, mode, bpms, sync: $('sync').checked })); }
 function updateCount(){
   const p = parse($('src').value), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
@@ -275,11 +280,11 @@ let t0 = 0, running = false, rate = 1;
 const songTime = () => (performance.now() - t0) / 1000 * rate;
 function setSongTime(x){ t0 = performance.now() - x / rate * 1000; running = true; }
 function loadRate(){ const p = pages[idx]; if (mic) mic.reset(); rate = mode === 'bpm' && p.bpm && bpms[p.song] ? bpms[p.song] / p.bpm : 1; showRate(); }
-function go(i){ const was = pages[idx] && pages[idx].song; idx = i; if (pages[idx].song !== was) loadRate(); else showRate(); render(); save(); }
+function go(i, remote){ const was = pages[idx] && pages[idx].song; idx = i; if (!remote) pushState(); if (pages[idx].song !== was) loadRate(); else showRate(); render(); save(); }
 let lastStep = 0;
 function step(d, fromRemote){
   if (!armed) return;
-  const p = pages[idx];
+  const p = pages[idx]; following = false;
   if (d > 0) {
     const n = pages[idx + 1];
     if (n) {
@@ -383,11 +388,35 @@ const MODES = { listen: '박자 듣는 중', bpm: 'BPM 설정', manual: '수동'
 function showRate(){
   const p = pages[idx] || {}, ref = p.bpm, bpmMode = mode === 'bpm' && !!ref;
   $('slow').hidden = $('fast').hidden = !bpmMode;
-  $('modeTxt').textContent = mode === 'listen' && !mic ? '마이크 꺼짐 · 원곡 속도' : MODES[mode];
+  $('modeTxt').textContent = following ? '다른 기기 따라가는 중' : mode === 'listen' && !mic ? '마이크 꺼짐 · 원곡 속도' : MODES[mode];
   $('rate').textContent = mode === 'manual' || !ref ? '' : mode === 'bpm' ? '♩' + Math.round(ref * rate)
     : (liveBpm ? '♩' + Math.round(liveBpm) : mic ? '박자 찾는 중' : '') + ' · ' + Math.round(rate * 100) + '%';
 }
 async function setListen(v){ if (v) await listenStart(); else listenStop(); showRate(); }
+
+/* 여러 기기 동기화: 누르거나 자동으로 넘어간 기기가 장 번호를 올리고, 나머지 기기는 그걸 따라간다.
+   따라가는 기기는 자기 시계를 멈추고, 그 기기에서 직접 누르면 그 기기가 다시 주도한다. */
+const myId = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
+let lastSeq = 0, following = false, polling = false;
+function pushState(){
+  if (!armed || !$('sync').checked) return;
+  fetch('/api/prompter', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: myId, idx, n: pages.length }) })
+    .then(r => r.json()).then(s => { if (s.seq > lastSeq) lastSeq = s.seq; }).catch(() => {});
+}
+async function pollState(){
+  if (!armed || !$('sync').checked || polling) return;
+  polling = true;
+  try {
+    const s = await (await fetch('/api/prompter', { cache: 'no-store' })).json();
+    if (armed && s.seq > lastSeq) {
+      lastSeq = s.seq;
+      if (s.id !== myId && s.n === pages.length && s.idx !== idx) { running = false; following = true; go(s.idx, true); tick(); }
+    }
+  } catch (e) {}
+  polling = false;
+}
+setInterval(pollState, 400);
 
 /* 에어팟 등 미디어 버튼: 무음 오디오를 재생해 이 페이지를 '지금 재생 중'으로 만들고 신호를 가로챈다 */
 let audio = null, remoteTimer = 0;
@@ -440,7 +469,7 @@ function start(from){
   pages = parse($('src').value);
   if (!pages.length) { $('src').focus(); return; }
   idx = Math.min(from, pages.length - 1);
-  armed = true; running = false; testing = false; sigCount = 0; loadRate();
+  armed = true; running = false; testing = false; sigCount = 0; following = false; lastSeq = Date.now() - 60000; loadRate();
   $('edit').hidden = true; $('stage').hidden = false;
   armRemote(); keepAwake(); render(); save();
   setListen(mode === 'listen');
@@ -467,7 +496,7 @@ $('test').addEventListener('click', async () => {
   testing = true; sigCount = 0; $('testTxt').className = '';
   $('testTxt').textContent = (await armRemote()) ? '에어팟을 한 번 눌러 보세요…' : '이 브라우저에서는 리모컨을 쓸 수 없어요';
 });
-$('view').addEventListener('click', e => step(e.clientX < innerWidth / 4 ? -1 : 1));
+$('view').addEventListener('click', e => step(e.clientX < innerWidth / 2 ? -1 : 1));
 addEventListener('keydown', e => {
   if (!armed) return;
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); step(1); }
