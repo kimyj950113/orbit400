@@ -24,10 +24,11 @@ body{min-height:100dvh}
 main{padding-block:22px 60px}
 .login{max-width:360px;margin:12vh auto 0;display:grid;gap:14px}
 .login h1{font-family:var(--f-disp);font-size:40px;margin:0}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-bottom:18px}
 .stat{border:2.5px solid var(--ink);border-radius:14px;background:#fff;padding:12px 14px}
 .stat small{display:block;font-family:var(--f-dot);font-size:11px;letter-spacing:.16em;color:var(--ink-2)}
-.stat b{font-family:var(--f-disp);font-size:28px;font-variant-numeric:tabular-nums}
+.stat b{display:block;font-family:var(--f-disp);font-size:24px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat b{font-size:19px}}
 .stat.hl{background:var(--yellow)}
 .exp{border:2.5px solid var(--ink);border-radius:14px;background:#fff;padding:10px 14px;margin-bottom:18px}
 .exp summary{cursor:pointer;font-weight:700}
