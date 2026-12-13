@@ -68,8 +68,12 @@ details li{margin:4px 0}
 .cho{color:#4db3ff}
 #next .cho{color:#2f6f9e}
 #next.ready .cho{color:#4db3ff}
+#view>*{flex:none}
+#prevLine{font-size:calc(var(--fs)*.42);font-weight:600;line-height:1.3;color:var(--dim);margin-bottom:2.5vh;padding-bottom:2vh;border-bottom:1px dashed var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#prevLine:empty{display:none}
+#prevLine .cho{color:#2f6f9e}
 #cur.title{color:var(--yellow)}
-#next{margin-top:4vh;padding-top:3vh;border-top:1px dashed var(--line);font-size:calc(var(--fs)*.5);font-weight:600;line-height:1.35;color:var(--dim);white-space:pre-wrap;word-break:keep-all;max-height:22vh;overflow:hidden}
+#next{margin-top:2.5vh;padding-top:2vh;border-top:1px dashed var(--line);font-size:calc(var(--fs)*.42);font-weight:600;line-height:1.35;color:var(--dim);white-space:pre-wrap;word-break:keep-all;max-height:22vh;overflow:hidden}
 #next.ready{color:var(--fg);font-size:calc(var(--fs)*.8);font-weight:800;max-height:none;border-top-style:solid}
 #cur.title{font-size:calc(var(--fs)*.6)}
 #ctl{display:flex;gap:10px;align-items:center;padding:10px 14px;padding-bottom:max(10px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
@@ -142,7 +146,7 @@ details li{margin:4px 0}
     <button id="smaller" aria-label="글씨 작게">가−</button>
     <button id="bigger" aria-label="글씨 크게">가+</button>
   </div>
-  <div id="view"><div id="cur"></div><div id="next"></div></div>
+  <div id="view"><div id="prevLine"></div><div id="cur"></div><div id="next"></div></div>
   <div id="bar"><b></b></div>
   <div id="ctl">
     <button id="exit">☰ 곡 목록</button>
@@ -251,7 +255,9 @@ function render(){
   fill($('cur'), p.text);
   $('cur').classList.toggle('title', !!p.title);
   $('next').classList.toggle('ready', !!p.title);
-  fill($('next'), n ? (n.title ? '▶ ' + n.text : n.text) : '— 끝 —');
+  const NL = String.fromCharCode(10), b = pages[idx - 1];
+  fill($('prevLine'), !p.title && b && !b.title ? b.text.split(NL).pop() : '');
+  fill($('next'), !n ? '— 끝 —' : n.title ? '▶ ' + n.text : p.title ? n.text : n.text.split(NL).find(l => !/^\(/.test(l)) || n.text.split(NL)[0]);
   $('song').textContent = p.song || '';
   $('pos').textContent = `${idx + 1} / ${pages.length}`;
   document.documentElement.style.setProperty('--fs', fs + 'px');
@@ -269,7 +275,7 @@ let t0 = 0, running = false, rate = 1;
 const songTime = () => (performance.now() - t0) / 1000 * rate;
 function setSongTime(x){ t0 = performance.now() - x / rate * 1000; running = true; }
 function loadRate(){ const p = pages[idx]; if (mic) mic.reset(); rate = mode === 'bpm' && p.bpm && bpms[p.song] ? bpms[p.song] / p.bpm : 1; showRate(); }
-function go(i){ idx = i; loadRate(); render(); save(); }
+function go(i){ const was = pages[idx] && pages[idx].song; idx = i; if (pages[idx].song !== was) loadRate(); else showRate(); render(); save(); }
 let lastStep = 0;
 function step(d, fromRemote){
   if (!armed) return;
@@ -311,7 +317,7 @@ function setRate(d){            // 'BPM 설정' 모드에서 무대 화면의 �
 }
 
 /* 박자 듣기: 마이크로 드럼 박자를 재서(원곡 BPM의 ±12% 안에서) 곡 속도를 따라간다 */
-let mic = null, quietUntil = 0, liveBpm = 0;
+let mic = null, quietUntil = 0, liveBpm = 0, lastGood = 0;
 const HOP = 128, WIN = 12;
 async function listenStart(){
   if (mic) return true;
@@ -331,11 +337,15 @@ async function listenStart(){
     const fr = ctx.sampleRate / HOP, N = Math.round(fr * WIN), env = new Float32Array(N);
     let w = 0, filled = 0, prev = 0, since = 0;
     const hist = [];
+    const aL = 1 - Math.exp(-2 * Math.PI * 150 / ctx.sampleRate), aH = 1 - Math.exp(-2 * Math.PI * 5000 / ctx.sampleRate);
+    let lpL = 0, lpH = 0, pL = 0, pH = 0;
     proc.onaudioprocess = e => {
       const x = e.inputBuffer.getChannelData(0);
       for (let i = 0; i + HOP <= x.length; i += HOP) {
-        let s = 0; for (let j = i; j < i + HOP; j++) s += x[j] * x[j];
-        const l = Math.log(s + 1e-7); env[w] = Math.max(0, l - prev); prev = l;
+        let s = 0, sl = 0, sh = 0;
+        for (let j = i; j < i + HOP; j++) { const v = x[j]; lpL += aL * (v - lpL); lpH += aH * (v - lpH); const h = v - lpH; s += v * v; sl += lpL * lpL; sh += h * h; }
+        const l = Math.log(s + 1e-7), ll = Math.log(sl + 1e-8), lh = Math.log(sh + 1e-8);
+        env[w] = Math.max(0, l - prev) + Math.max(0, ll - pL) + Math.max(0, lh - pH); prev = l; pL = ll; pH = lh;
         w = (w + 1) % N; filled++; since++;
       }
       if (since >= fr && filled >= N * 0.6) { since = 0; estimate(); }
@@ -344,16 +354,19 @@ async function listenStart(){
       const p = pages[idx], ref = p && p.bpm;
       if (!armed || !ref) { liveBpm = 0; return; }
       const n = Math.min(filled, N), o = new Float32Array(n);
-      for (let i = 0; i < n; i++) o[i] = env[(w - n + i + N * 2) % N];
+      let mean = 0;
+      for (let i = 0; i < n; i++) { o[i] = env[(w - n + i + N * 2) % N]; mean += o[i]; }
+      mean /= n; for (let i = 0; i < n; i++) o[i] -= mean;      // 평균을 빼야 박자 주기만 남는다
       const acf = lag => { const a = Math.floor(lag), f = lag - a; let s = 0;
         for (let i = a + 1; i < n; i++) s += o[i] * (o[i - a] * (1 - f) + o[i - a - 1] * f); return s / (n - a); };
-      let best = -1, bestR = 1, sum = 0, cnt = 0;
+      let best = -Infinity, bestR = 1, sum = 0, sq = 0, cnt = 0;
       for (let r = 0.88; r <= 1.1201; r += 0.001) {
         const P = 60 / (ref * r) * fr, sc = acf(P) + acf(2 * P) + acf(4 * P) + acf(8 * P);
-        sum += sc; cnt++; if (sc > best) { best = sc; bestR = r; }
+        sum += sc; sq += sc * sc; cnt++; if (sc > best) { best = sc; bestR = r; }
       }
-      const conf = best / (sum / cnt + 1e-9);
-      if (conf < 1.25) return;             // 박자가 뚜렷하지 않으면 건드리지 않는다
+      const m = sum / cnt, conf = (best - m) / (Math.sqrt(Math.max(0, sq / cnt - m * m)) + 1e-12);   // 봉우리가 얼마나 뚜렷한지
+      if (conf < 3.5) { if (Date.now() - lastGood > 6000) { liveBpm = 0; showRate(); } return; }   // 박자가 뚜렷하지 않으면 건드리지 않는다
+      lastGood = Date.now();
       hist.push(bestR); if (hist.length > 5) hist.shift();
       const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
       liveBpm = ref * med;
@@ -372,7 +385,7 @@ function showRate(){
   $('slow').hidden = $('fast').hidden = !bpmMode;
   $('modeTxt').textContent = mode === 'listen' && !mic ? '마이크 꺼짐 · 원곡 속도' : MODES[mode];
   $('rate').textContent = mode === 'manual' || !ref ? '' : mode === 'bpm' ? '♩' + Math.round(ref * rate)
-    : (liveBpm ? '♩' + Math.round(liveBpm) + ' · ' : '') + Math.round(rate * 100) + '%';
+    : (liveBpm ? '♩' + Math.round(liveBpm) : mic ? '박자 찾는 중' : '') + ' · ' + Math.round(rate * 100) + '%';
 }
 async function setListen(v){ if (v) await listenStart(); else listenStop(); showRate(); }
 
