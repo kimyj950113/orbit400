@@ -1,5 +1,9 @@
 import { db, key, validToken, authRole, send, publicView, clientIp, PRICE, EXPENSES, UNMATCHED } from './_lib.js';
 
+// 신청 없이 입금만 한 사람(walkin)은 목록 맨 위에 고정해 보여 주려고 표시와 메모를 함께 내려 준다
+const extra = o => (o.walkin ? { walkin: true, note: o.note || '' } : {});
+const adminView = (o, token) => ({ ...publicView(o, token), ...extra(o), phone: o.phone });
+
 // GET  /api/admin            → 전체 주문 목록 (보기 전용 비밀번호면 티켓 코드는 빼고 전화번호는 가려서)
 // POST /api/admin {token, action}  action: confirm | unconfirm | checkin | uncheck | cancel | restore | reprice | delete
 export default async function handler(req, res) {
@@ -20,8 +24,8 @@ export default async function handler(req, res) {
       if (!tokens.length) return send(res, 200, { role, orders: [], expenses: EXPENSES, unmatched: UNMATCHED });
       const rows = await r.mget(...tokens.map(key.order));
       const orders = tokens.map((t, i) => rows[i] && (role === 'admin'
-        ? { ...publicView(rows[i], t), phone: rows[i].phone }
-        : { ...publicView(rows[i], `v${i}`), phone: String(rows[i].phone || '').replace(/^(\d{3})\d{3,4}(\d{4})$/, '$1-****-$2') })).filter(Boolean);
+        ? adminView(rows[i], t)
+        : { ...publicView(rows[i], `v${i}`), ...extra(rows[i]), phone: String(rows[i].phone || '').replace(/^(\d{3})\d{3,4}(\d{4})$/, '$1-****-$2') })).filter(Boolean);
       return send(res, 200, { role, orders, expenses: EXPENSES, unmatched: UNMATCHED });
     }
 
@@ -42,8 +46,8 @@ export default async function handler(req, res) {
           if (o.status === 'paid') Object.assign(o, { status: 'pending', paidAt: null });
           break;
         case 'checkin':
-          if (o.status === 'checked') return send(res, 409, { error: '이미 입장한 티켓이에요.', code: 'already', order: { ...publicView(o, token), phone: o.phone } });
-          if (o.status !== 'paid') return send(res, 409, { error: o.status === 'pending' ? '아직 입금 확인이 안 된 티켓이에요.' : '취소된 티켓이에요.', code: o.status, order: { ...publicView(o, token), phone: o.phone } });
+          if (o.status === 'checked') return send(res, 409, { error: '이미 입장한 티켓이에요.', code: 'already', order: adminView(o, token) });
+          if (o.status !== 'paid') return send(res, 409, { error: o.status === 'pending' ? '아직 입금 확인이 안 된 티켓이에요.' : '취소된 티켓이에요.', code: o.status, order: adminView(o, token) });
           Object.assign(o, { status: 'checked', checkedInAt: now });
           break;
         case 'uncheck':
@@ -66,7 +70,7 @@ export default async function handler(req, res) {
           return send(res, 400, { error: '알 수 없는 작업이에요.' });
       }
       await r.set(k, o);
-      return send(res, 200, { order: { ...publicView(o, token), phone: o.phone } });
+      return send(res, 200, { order: adminView(o, token) });
     }
 
     res.setHeader('Allow', 'GET, POST');

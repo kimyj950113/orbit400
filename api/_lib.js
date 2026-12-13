@@ -5,9 +5,8 @@ export const PRICE = 7000;
 export const MAX_QTY = 10;
 
 // 입금은 됐는데 사이트 신청이 없는 사람. 관리자 목록 맨 위에 고정으로 보인다.
-export const UNMATCHED = [
-  { name: '윤형진', qty: 1, amount: 7000, at: '11/27 14:44', note: '사이트 신청 없음 · 연락처 모름 · 당일 이름 확인 후 입장' },
-];
+// (윤형진은 버튼을 쓸 수 있게 실제 신청으로 넣었다: 주문에 walkin 표시. 여기는 비워 둔다.)
+export const UNMATCHED = [];
 
 // 공연 통장에서 나간 돈. 관리자 화면에서만 보인다. 새로 나가면 여기에 한 줄 추가.
 export const EXPENSES = [
