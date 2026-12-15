@@ -1,11 +1,11 @@
-import { db, key, validToken, authRole, send, publicView, clientIp, PRICE, EXPENSES, UNMATCHED } from './_lib.js';
+import { db, key, validToken, authRole, send, publicView, clientIp, PRICE, MAX_QTY, EXPENSES, UNMATCHED } from './_lib.js';
 
 // 신청 없이 입금만 한 사람(walkin)은 목록 맨 위에 고정해 보여 주려고 표시와 메모를 함께 내려 준다
 const extra = o => (o.walkin ? { walkin: true, note: o.note || '' } : {});
 const adminView = (o, token) => ({ ...publicView(o, token), ...extra(o), phone: o.phone });
 
 // GET  /api/admin            → 전체 주문 목록 (보기 전용 비밀번호면 티켓 코드는 빼고 전화번호는 가려서)
-// POST /api/admin {token, action}  action: confirm | unconfirm | checkin | uncheck | cancel | restore | reprice | delete
+// POST /api/admin {token, action}  action: confirm | unconfirm | checkin | uncheck | cancel | restore | reprice | qty(+qty) | delete
 export default async function handler(req, res) {
   try {
     const r = db();
@@ -31,7 +31,7 @@ export default async function handler(req, res) {
 
     if (req.method === 'POST') {
       if (role !== 'admin') return send(res, 403, { error: '보기 전용 비밀번호로는 바꿀 수 없어요.' });
-      const { token, action } = typeof req.body === 'object' && req.body ? req.body : {};
+      const { token, action, qty } = typeof req.body === 'object' && req.body ? req.body : {};
       if (!validToken(token)) return send(res, 400, { error: '코드가 올바르지 않아요.' });
       const k = key.order(token);
       const o = await r.get(k);
@@ -62,6 +62,14 @@ export default async function handler(req, res) {
         case 'reprice':
           Object.assign(o, { amount: o.qty * PRICE });
           break;
+        case 'qty': {
+          // 인원 변경: 금액도 같이 맞춘다 (차액 환불·추가 입금은 통장에서 따로)
+          const n = Number(qty);
+          if (!Number.isInteger(n) || n < 1 || n > MAX_QTY) return send(res, 400, { error: `인원은 1~${MAX_QTY}명으로 넣어 주세요.` });
+          if (o.status === 'canceled') return send(res, 409, { error: '취소된 예매는 먼저 복구해 주세요.' });
+          Object.assign(o, { qty: n, amount: n * PRICE });
+          break;
+        }
         case 'delete':
           await r.del(k);
           await r.zrem(key.index, token);

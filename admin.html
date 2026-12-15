@@ -202,9 +202,9 @@ function drawList() {
   el.innerHTML = pinHtml + rows.map(o => {
     const [l, c] = S[o.status];
     const acts = {
-      pending: `<button class="p" data-a="confirm">입금 확인</button><button data-a="cancel">취소</button>`,
-      paid: `<button class="c" data-a="checkin">입장 처리</button><button data-a="unconfirm">입금 취소</button>`,
-      checked: `<button data-a="uncheck">입장 되돌리기</button>`,
+      pending: `<button class="p" data-a="confirm">입금 확인</button><button data-a="cancel">취소</button><button data-a="qty">인원 변경</button>`,
+      paid: `<button class="c" data-a="checkin">입장 처리</button><button data-a="unconfirm">입금 취소</button><button data-a="qty">인원 변경</button>`,
+      checked: `<button data-a="uncheck">입장 되돌리기</button><button data-a="qty">인원 변경</button>`,
       canceled: `<button data-a="restore">복구</button><button data-a="delete">삭제</button>`,
     }[o.status];
     const ro = role !== 'admin';
@@ -246,14 +246,23 @@ async function onAction(e) {
   const b = e.target.closest('button[data-a]'); if (!b) return;
   const token = b.closest('.row').dataset.t, action = b.dataset.a;
   if (action === 'delete' && !pendingConfirm.has(token)) { pendingConfirm.add(token); b.textContent = '한 번 더 누르면 삭제'; setTimeout(() => pendingConfirm.delete(token), 3000); return; }
+  let qty;
+  if (action === 'qty') {
+    const cur = orders.find(o => o.token === token);
+    const v = prompt(`${cur.name} · 지금 ${cur.qty}명\n몇 명으로 바꿀까요? (금액도 같이 바뀌어요. 환불·추가 입금은 통장에서 따로 해 주세요)`, cur.qty);
+    if (v === null) return;
+    qty = Number(String(v).trim());
+    if (!Number.isInteger(qty) || qty < 1 || qty > 10) { toast('인원은 1~10명으로 넣어 주세요'); return; }
+    if (qty === cur.qty) return;
+  }
   b.disabled = true;
   try {
-    const j = await api('POST', { token, action });
+    const j = await api('POST', { token, action, qty });
     if (!j.ok) throw new Error(j.error);
     if (j.deleted) orders = orders.filter(o => o.token !== token);
     else orders = orders.map(o => o.token === token ? j.order : o);
     drawStats(); drawList(); drawQuick();
-    toast({ confirm: '입금 확인했어요. 티켓에 QR이 생겼어요', checkin: '입장 처리했어요', cancel: '취소했어요', delete: '삭제했어요' }[action] || '바꿨어요');
+    toast({ confirm: '입금 확인했어요. 티켓에 QR이 생겼어요', checkin: '입장 처리했어요', cancel: '취소했어요', delete: '삭제했어요', qty: `${j.order ? j.order.qty : ''}명으로 바꿨어요` }[action] || '바꿨어요');
   } catch (ex) { toast(ex.message); b.disabled = false; }
 }
 
