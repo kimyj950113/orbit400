@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>드럼 프롬프터</title>
+<style>
+:root{--bg:#0b0b10;--fg:#f4f4f8;--dim:#8a8aa0;--line:#2a2a38;--neon:#eaff00;--ok:#14b86a;--red:#ff5a6e}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overscroll-behavior:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:#1c1c27;border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+button.on{border-color:var(--neon);color:var(--neon)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+@supports (height:100dvh){#app{bottom:auto;height:100dvh}}
+#top{display:flex;align-items:center;gap:8px;padding:8px 12px;padding-top:max(8px,env(safe-area-inset-top));border-bottom:1px solid var(--line);font-size:15px;flex-wrap:wrap}
+#top a{color:var(--fg);text-decoration:none;border:1px solid #3a3a4c;border-radius:10px;padding:8px 12px;font-weight:700}
+#song{font-weight:800;color:var(--neon);font-size:17px}
+#where{color:var(--dim)}
+#state{color:var(--dim);font-size:13px}
+#state.live{color:var(--ok);font-weight:700}
+#top .sp{flex:1}
+#top button{padding:7px 11px;font-size:14px}
+#view{flex:1;min-height:0;overflow:hidden;position:relative;background:#16161d}
+#sheet{position:absolute;left:0;top:0;width:100%;transform-origin:0 0;transition:transform .45s ease;will-change:transform}
+#sheet img{display:block;width:100%;height:auto;background:#fff}
+#sheet.dark img{filter:invert(1) hue-rotate(180deg) brightness(.92)}
+#band{position:absolute;left:0;right:0;border-left:10px solid var(--red);background:rgba(255,214,10,.16);pointer-events:none;transition:top .3s,height .3s}
+#sheet.dark #band{background:rgba(234,255,0,.13);border-left-color:var(--neon)}
+#bar{position:absolute;top:0;bottom:0;width:3px;background:var(--red);opacity:.75;pointer-events:none}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;color:#c9c9d8;font-size:20px;line-height:1.6}
+#msg b{color:var(--neon);font-size:34px}
+#ctl{display:flex;gap:8px;align-items:center;padding:8px 12px;padding-bottom:max(8px,env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+#ctl .sp{flex:1}
+#ctl button{min-height:50px;font-weight:700;font-size:16px}
+#songs{display:flex;gap:6px;overflow-x:auto}
+#songs button{font-size:14px;padding:8px 11px;min-height:0;font-weight:600}
+#off{color:var(--dim);font-size:14px;min-width:54px;text-align:center}
+#cue{background:var(--neon);color:#0b0b10;border-color:var(--neon);font-weight:800}
+#count{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:38vmin;font-weight:900;color:var(--neon);background:rgba(11,11,16,.72);pointer-events:none;text-shadow:0 0 30px #000}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <a href="/prompter">‹ 가사</a>
+    <span id="song"></span><span id="where"></span><span id="state">보컬 화면을 기다리는 중</span>
+    <span class="sp"></span>
+    <button id="dark">어둡게</button>
+    <button id="zoom">한 쪽 전체</button>
+  </div>
+  <div id="view"><div id="sheet"><div id="band"><div id="bar"></div></div></div><div id="msg" hidden></div><div id="count" hidden></div></div>
+  <div id="ctl">
+    <div id="songs"></div>
+    <span class="sp"></span>
+    <button id="cue" class="cue">▶ 큐 (4박 뒤 시작)</button>
+    <button id="follow" class="on">보컬 따라가기</button>
+    <button id="up">▲ 윗줄</button><span id="off"></span><button id="down">▼ 아랫줄</button>
+  </div>
+</div>
+<script src="/assets/drum-data.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const D = window.DRUM || {};
+let saved = {}; try { saved = JSON.parse(localStorage.getItem('drum.v1') || '{}') || {}; } catch (e) {}
+const save = () => { try { localStorage.setItem('drum.v1', JSON.stringify({ dark, full })); } catch (e) {} };
+let dark = !!saved.dark, full = !!saved.full;
+let song = null, follow = true, nudge = 0, manualPos = 0;      // nudge: 따라가는 중에 줄 단위로 당기거나 미룬 양
+let sync = null, offset = 0;                                   // 보컬 화면이 올린 상태, 서버 시각 − 이 기기 시각
+
+/* ----- 악보 위치 계산: 원곡 시각 T초에 몇 번째 줄의 어디쯤인지 ----- */
+function posAt(S, T){
+  const A = S.anc, dur = i => S.sys[i][3] * S.bar; let i = -1;
+  for (let j = 0; j < A.length; j++) if (A[j][0] <= T) i = j; else break;
+  if (i < 0) {                                  // 첫 기준점 전(전주): 거꾸로 세어 올라간다
+    let si = A[0][1], f = A[0][2], rem = A[0][0] - T;
+    while (rem > 0) { const d = dur(si); if (f * d >= rem) { f -= rem / d; rem = 0; } else { rem -= f * d; if (si === 0) { f = 0; break; } si--; f = 1; } }
+    return si + Math.min(f, 0.99);
+  }
+  let si = A[i][1], f = A[i][2], el = T - A[i][0]; const nx = A[i + 1];
+  while (el > 0) {
+    const d = dur(si), left = (1 - f) * d;
+    if (el < left) { f += el / d; el = 0; }
+    else { if (si >= S.sys.length - 1 || (nx && nx[1] <= si && nx[0] - (T - el + left) < 2.5)) { f = 0.99; break; } el -= left; si++; f = 0; }   // 곧 앞쪽으로 되돌아갈 거면 기다린다
+  }
+  if (nx && nx[1] >= A[i][1] && si + f > nx[1] + nx[2]) { si = nx[1]; f = nx[2]; }
+  return si + Math.min(f, 0.99);
+}
+function songTime(){
+  if (!sync || !sync.song) return null;
+  if (sync.cue) return ((Date.now() + offset - sync.seq) / 1000 - (sync.lead || 0)) * (sync.rate || 1);      // 큐 직후: 카운트가 끝나면 0초
+  if (sync.ttl) return 0;
+  if (sync.run && typeof sync.st === 'number') return sync.st + (Date.now() + offset - sync.seq) / 1000 * (sync.rate || 1);
+  return typeof sync.pt === 'number' ? sync.pt : null;
+}
+
+/* ----- 화면 ----- */
+let shown = null, imgs = [];
+function setSong(name){
+  song = name; nudge = 0; manualPos = 0;
+  [...$('songs').children].forEach(b => b.classList.toggle('on', b.dataset.s === name));
+  const S = D[name], sheet = $('sheet');
+  imgs.forEach(i => i.remove()); imgs = [];
+  $('song').textContent = name || '';
+  if (!S) { sheet.hidden = true; $('msg').hidden = false; $('msg').innerHTML = name ? `<b></b>이 곡은 드럼 악보가 없어요` : '보컬 프롬프터에서 <b>여러 기기 같이 보기</b>를 켜고 시작하면<br>여기가 따라가요. 아래에서 곡을 직접 골라도 돼요.'; if (name) $('msg').querySelector('b').textContent = name; shown = null; return; }
+  sheet.hidden = false; $('msg').hidden = true;
+  S.pages.forEach(src => { const im = new Image(); im.src = src; im.decoding = 'async'; im.addEventListener('load', () => { shown = null; draw(); }); sheet.insertBefore(im, $('band')); imgs.push(im); });
+  shown = null; draw();
+}
+function draw(){
+  const S = D[song];
+  // 큐 카운트: 곡 시각이 0보다 앞이면 남은 박을 크게 보여 준다
+  const T0 = sync && sync.song === song ? songTime() : null, cnt = $('count');
+  if (S && T0 != null && T0 < 0 && T0 > -8) { cnt.hidden = false; cnt.textContent = Math.ceil(-T0 / (S.bar / 4)); } else cnt.hidden = true;
+  $('cue').hidden = !S;
+  if (!S || !imgs.length || !imgs[0].naturalWidth) return;
+  let pos; const T = follow ? songTime() : null;
+  const mine = sync && sync.song === song;
+  if (follow && mine && T != null) pos = Math.max(0, Math.min(S.sys.length - 0.01, posAt(S, T) + nudge));
+  else pos = Math.max(0, Math.min(S.sys.length - 0.01, manualPos));
+  const si = Math.floor(pos), f = pos - si, [pg, y0, y1, , bar] = S.sys[si];
+  const view = $('view'), W = view.clientWidth, H = view.clientHeight, pageH = W * imgs[0].naturalHeight / imgs[0].naturalWidth;
+  const top = (pg + y0) * pageH, h = (y1 - y0) * pageH, band = $('band');
+  band.style.top = top + 'px'; band.style.height = h + 'px';
+  $('bar').style.left = (9 + f * 86) + '%';
+  $('where').textContent = `${bar}마디~ · ${pg + 1}/${S.pages.length}쪽`;
+  let scale = 1, ty;
+  if (full) { scale = Math.min(1, H / pageH); ty = -pg * pageH * scale; }                 // 한 쪽 전체: 지금 쪽을 통째로
+  else ty = -Math.max(0, Math.min(S.pages.length * pageH - H, top - H * 0.22));           // 폭 맞춤: 지금 줄이 화면 위쪽 1/4쯤에 오게
+  const key = `${si}|${Math.round(ty)}|${scale.toFixed(3)}`;
+  if (key !== shown) { shown = key; $('sheet').style.transform = `translate(${full ? (W - W * scale) / 2 : 0}px, ${ty}px) scale(${scale})`; }
+  $('off').textContent = follow && nudge ? (nudge > 0 ? '+' : '') + nudge + '줄' : '';
+}
+setInterval(draw, 120);
+addEventListener('resize', () => { shown = null; draw(); });
+
+/* ----- 보컬 화면 따라가기 ----- */
+let polling = false;
+async function poll(){
+  if (polling) return; polling = true;
+  try {
+    const t = Date.now(), r = await fetch('/api/prompter', { cache: 'no-store' }), s = await r.json();
+    if (s && s.seq) {
+      offset = s.now - (t + Date.now()) / 2;
+      const fresh = s.now - s.seq < 20 * 60000;      // 20분 넘게 아무도 안 넘겼으면 지난 공연의 기록으로 본다
+      const changedSong = !sync || sync.song !== s.song;
+      if (!sync || sync.seq !== s.seq) { sync = fresh ? s : null; if (fresh && follow && s.song && (changedSong || song !== s.song)) setSong(s.song); if (fresh && follow) nudge = changedSong ? 0 : nudge; }
+    }
+    const st = $('state'), live = sync && sync.song;
+    st.className = live && follow ? 'live' : '';
+    st.textContent = !follow ? '직접 넘기는 중' : live ? (sync.cue ? '큐 보냄 — 보컬 화면 연결 대기' : sync.run ? '보컬 따라가는 중' : sync.ttl ? '곡 시작 대기' : '보컬 따라가는 중(수동)') : '보컬 화면을 기다리는 중';
+  } catch (e) { $('state').className = ''; $('state').textContent = '연결 끊김 — 직접 넘길 수 있어요'; }
+  polling = false;
+}
+setInterval(poll, 400); poll();
+
+/* ----- 조작 ----- */
+function move(d){
+  const S = D[song]; if (!S) return;
+  if (follow && sync && sync.song === song && songTime() != null) nudge += d;
+  else manualPos = Math.max(0, Math.min(S.sys.length - 1, Math.floor(manualPos) + d));
+  shown = null; draw();
+}
+const myId = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
+let cueBusy = false;
+async function cue(){
+  const S = D[song]; if (!S || cueBusy) return;
+  cueBusy = true; follow = true; nudge = 0; $('follow').classList.add('on'); $('follow').textContent = '보컬 따라가기';
+  const rate = S.rate || 1, lead = 4 * (S.bar / 4) / rate;      // 합주 빠르기로 4박
+  try {
+    const t = Date.now(), r = await fetch('/api/prompter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cue: true, song, lead, rate, id: myId }) }), s = await r.json();
+    if (s && s.seq) { offset = s.now - (t + Date.now()) / 2; sync = s; shown = null; draw(); }
+  } catch (e) { $('state').textContent = '큐 전송 실패 — 인터넷 확인'; }
+  setTimeout(() => { cueBusy = false; }, 1500);
+}
+$('cue').addEventListener('click', e => { e.stopPropagation(); cue(); });
+$('up').addEventListener('click', () => move(-1));
+$('down').addEventListener('click', () => move(1));
+$('view').addEventListener('click', e => move(e.clientY < innerHeight / 2 ? -1 : 1));
+addEventListener('keydown', e => {
+  if (['ArrowDown', 'ArrowRight', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); move(1); }
+  else if (['ArrowUp', 'ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); move(-1); }
+  else if (e.key === 'c' || e.key === 'C') cue();
+});
+$('follow').addEventListener('click', () => {
+  follow = !follow; $('follow').classList.toggle('on', follow); $('follow').textContent = follow ? '보컬 따라가기' : '따라가기 꺼짐';
+  if (!follow) { const S = D[song], T = songTime(); manualPos = S && sync && sync.song === song && T != null ? Math.floor(posAt(S, T) + nudge) : Math.floor(manualPos); }
+  else { nudge = 0; if (sync && sync.song && sync.song !== song) setSong(sync.song); }
+  shown = null; draw();
+});
+$('dark').addEventListener('click', () => { dark = !dark; apply(); save(); });
+$('zoom').addEventListener('click', () => { full = !full; apply(); save(); shown = null; draw(); });
+function apply(){ $('sheet').classList.toggle('dark', dark); $('dark').classList.toggle('on', dark); $('zoom').classList.toggle('on', full); $('zoom').textContent = full ? '한 쪽 전체' : '폭에 맞춤'; }
+for (const name of Object.keys(D)) { const b = document.createElement('button'); b.textContent = name; b.dataset.s = name; b.addEventListener('click', () => { follow = false; $('follow').classList.remove('on'); $('follow').textContent = '따라가기 꺼짐'; setSong(name); }); $('songs').append(b); }
+apply(); setSong(null);
+let wake = null; const awake = async () => { try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {} };
+awake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') awake(); });
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault());
+</script>
+</body>
+</html>

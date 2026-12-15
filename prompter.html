@@ -133,7 +133,7 @@ details li{margin:4px 0}
   <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기</b><small>이걸 켠 기기끼리 같은 장을 보여 줘요. 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
-  <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><span class="sp"></span></div>
+  <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><a href="/drum" style="color:#eaff00;font-size:15px">드럼 악보 화면 →</a><span class="sp"></span></div>
   <ul id="checkOut" hidden></ul>
   <details>
     <summary>넘기는 방법</summary>
@@ -175,6 +175,7 @@ details li{margin:4px 0}
 const $ = id => document.getElementById(id);
 const KEY = 'prompter.v3';
 const DKEY = 'prompter.data';
+const DRUM_CUE = ['Pray', "Don't say lazy", 'more than words'];      // 드럼 화면에서 큐를 주는 곡
 let DATA = window.LYRICS_DATA || { songs: [] };      // 편집 화면에서 저장한 가사가 있으면 아래에서 바꿔 끼운다
 const parse = () => PrompterCore.buildPages(DATA);
 let saved = {};
@@ -268,7 +269,7 @@ let t0 = 0, running = false, rate = 1;
 const songTime = () => (performance.now() - t0) / 1000 * rate;
 function setSongTime(x){ t0 = performance.now() - x / rate * 1000; running = true; }
 function loadRate(){ const p = pages[idx]; if (mic) mic.reset(); rate = !p.bpm || mode === 'manual' ? 1 : ((mode === 'bpm' && bpms[p.song]) || p.play || p.bpm) / p.bpm; showRate(); }      // 박자 듣기도 합주 빠르기에서 출발한다
-function go(i, remote){ const was = pages[idx] && pages[idx].song; idx = i; if (!remote) pushState(); if (pages[idx].song !== was) loadRate(); else showRate(); render(); save(); }
+function go(i, remote){ const was = pages[idx] && pages[idx].song; idx = i; if (!remote) queueMicrotask(pushState); if (pages[idx].song !== was) loadRate(); else showRate(); render(); save(); }
 let lastStep = 0;
 function step(d, fromRemote){
   if (!armed) return;
@@ -293,7 +294,7 @@ function step(d, fromRemote){
 function tick(){
   if (!armed) return;
   const p = pages[idx], n = pages[idx + 1], w = $('wait'), bar = $('bar').firstElementChild;
-  if (p.title) { w.textContent = auto && n && n.t != null ? '첫 가사 들어갈 때 누르세요' : ''; bar.style.width = '0'; return; }
+  if (p.title) { w.textContent = auto && n && n.t != null ? (window.DRUM_CUE && DRUM_CUE.includes(p.song) && $('sync').checked ? '드럼 큐를 기다리는 중 (첫 가사에 직접 눌러도 돼요)' : '첫 가사 들어갈 때 누르세요') : ''; bar.style.width = '0'; return; }
   if (!auto || !running || p.t == null) { w.textContent = ''; bar.style.width = ((idx + 1) / pages.length * 100) + '%'; return; }
   const st = songTime();
   if (n && !n.title && n.s != null && st >= n.s) { go(idx + 1); return tick(); }
@@ -395,10 +396,10 @@ async function setListen(v){
    따라가는 기기는 자기 시계를 멈추고, 그 기기에서 직접 누르면 그 기기가 다시 주도한다. */
 const myId = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
 let lastSeq = 0, following = false, polling = false, joined = false;
-function pushState(){
+function pushState(soft){      // soft=true: 어느 곡인지만 알리고(드럼 화면용) 다른 가사 화면은 움직이지 않는다
   if (!armed || !$('sync').checked) return;
   fetch('/api/prompter', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: myId, idx, n: pages.length }) })
+    body: JSON.stringify({ id: myId, idx, n: pages.length, song: pages[idx].song, st: running ? songTime() : undefined, rate, run: running, pt: pages[idx].t, ttl: !!pages[idx].title, soft: soft === true }) })
     .then(r => r.json()).then(s => { if (s.seq > lastSeq) lastSeq = s.seq; }).catch(() => {});
 }
 async function pollState(){
@@ -406,10 +407,24 @@ async function pollState(){
   polling = true;
   try {
     const s = await (await fetch('/api/prompter', { cache: 'no-store' })).json();
-    if (armed && !joined) { joined = true; if (s.seq && s.now - s.seq > 60000) lastSeq = Math.max(lastSeq, s.seq); }   // 오래된 기록은 따라가지 않는다
+    if (armed && !joined) {
+      joined = true;
+      if (s.seq && s.now - s.seq > 60000) lastSeq = Math.max(lastSeq, s.seq);      // 오래된 기록은 따라가지 않는다
+      if (!s.seq || s.now - s.seq > 60000 || s.id === myId) pushState(true);           // 진행 중인 다른 기기가 없으면 어느 곡인지 알린다(드럼 화면용)
+    }
+    // 드럼이 준 큐: 그 곡 첫 장으로 가서, 큐를 준 순간부터(카운트 포함) 곡 시계를 돌리고 이 기기가 이어서 진행한다
+    if (armed && s.cue && s.seq > lastSeq && s.id !== myId) {
+      lastSeq = s.seq;
+      const ti = pages.findIndex(x => x.title && x.song === s.song);
+      if (ti >= 0 && pages[ti + 1]) {
+        following = false; go(ti + 1, true);
+        if (auto && pages[idx].t != null) setSongTime(((s.now - s.seq) / 1000 - (s.lead || 0)) * rate);
+        pushState(); tick();
+      }
+    }
     if (armed && s.seq > lastSeq) {
       lastSeq = s.seq;
-      if (s.id !== myId && s.n === pages.length && s.idx !== idx) { running = false; following = true; go(s.idx, true); tick(); }
+      if (s.id !== myId && !s.soft && !s.cue && s.n === pages.length && s.idx !== idx) { running = false; following = true; go(s.idx, true); tick(); }
     }
   } catch (e) {}
   polling = false;

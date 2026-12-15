@@ -9,11 +9,26 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'POST') {
       const b = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+      // 드럼 큐: 곡을 지금(카운트 lead초 뒤) 시작한다는 한 번짜리 신호
+      if (b.cue === true) {
+        if (typeof b.song !== 'string' || !b.song || b.song.length > 80 || typeof b.id !== 'string' || !/^[a-z0-9]{6,24}$/.test(b.id)) return res.status(400).json({ error: 'BAD_REQUEST' });
+        const lead = typeof b.lead === 'number' && b.lead >= 0 && b.lead <= 10 ? b.lead : 0;
+        const rate = typeof b.rate === 'number' && b.rate >= 0.5 && b.rate <= 1.5 ? b.rate : 1;
+        const c = { cue: true, song: b.song, lead, rate, id: b.id, seq: Math.max(Date.now(), ((cache && cache.seq) || 0) + 1) };
+        await db().set(KEY, c, { ex: 6 * 3600 });
+        cache = c; checked = Date.now();
+        return res.status(200).json({ ...c, now: Date.now() });
+      }
       const idx = Number(b.idx), n = Number(b.n);
       const ok = Number.isInteger(idx) && idx >= 0 && idx < 2000 && Number.isInteger(n) && n > 0 && n <= 2000
         && typeof b.id === 'string' && /^[a-z0-9]{6,24}$/.test(b.id);
       if (!ok) return res.status(400).json({ error: 'BAD_REQUEST' });
       const st = { idx, n, id: b.id, seq: Math.max(Date.now(), ((cache && cache.seq) || 0) + 1) };
+      // 드럼 화면이 같은 곡 시계를 따라가도록: 곡 이름, 곡 시각(초), 속도, 시계가 도는지, 그 장의 첫 가사 시각, 제목 화면인지
+      const num = (v, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : undefined);
+      if (typeof b.song === 'string' && b.song.length <= 80) st.song = b.song;
+      st.st = num(b.st, -30, 3600); st.rate = num(b.rate, 0.5, 1.5); st.pt = num(b.pt, 0, 3600);
+      st.run = b.run === true; st.ttl = b.ttl === true; if (b.soft === true) st.soft = true;
       await db().set(KEY, st, { ex: 6 * 3600 });
       cache = st; checked = Date.now();
       return res.status(200).json(st);
