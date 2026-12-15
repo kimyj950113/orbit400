@@ -34,7 +34,9 @@ export default async function handler(req, res) {
       return res.status(200).json(st);
     }
     if (req.method !== 'GET') return res.status(405).json({ error: 'METHOD' });
-    if (Date.now() - checked > 600) { cache = await db().get(KEY); checked = Date.now(); }
+    // 진행 중이면 0.6초, 2분 넘게 조용하면 1.5초에 한 번만 DB를 읽는다 (화면을 켜 둔 채 두어도 DB 사용량이 쌓이지 않게)
+    const quiet = !cache || !cache.seq || Date.now() - cache.seq > 120000;
+    if (Date.now() - checked > (quiet ? 1500 : 600)) { cache = await db().get(KEY); checked = Date.now(); }
     return res.status(200).json({ ...(cache || {}), now: Date.now() });
   } catch (e) {
     return res.status(500).json({ error: 'SERVER' });

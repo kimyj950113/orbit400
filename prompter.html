@@ -294,7 +294,7 @@ function step(d, fromRemote){
 function tick(){
   if (!armed) return;
   const p = pages[idx], n = pages[idx + 1], w = $('wait'), bar = $('bar').firstElementChild;
-  if (p.title) { w.textContent = auto && n && n.t != null ? (window.DRUM_CUE && DRUM_CUE.includes(p.song) && $('sync').checked ? '드럼 큐를 기다리는 중 (첫 가사에 직접 눌러도 돼요)' : '첫 가사 들어갈 때 누르세요') : ''; bar.style.width = '0'; return; }
+  if (p.title) { w.textContent = auto && n && n.t != null ? (DRUM_CUE.includes(p.song) && $('sync').checked ? '드럼 큐를 기다리는 중 (첫 가사에 직접 눌러도 돼요)' : '첫 가사 들어갈 때 누르세요') : ''; bar.style.width = '0'; return; }
   if (!auto || !running || p.t == null) { w.textContent = ''; bar.style.width = ((idx + 1) / pages.length * 100) + '%'; return; }
   const st = songTime();
   if (n && !n.title && n.s != null && st >= n.s) { go(idx + 1); return tick(); }

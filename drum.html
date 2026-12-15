@@ -92,6 +92,7 @@ function posAt(S, T){
 function songTime(){
   if (!sync || !sync.song) return null;
   if (sync.cue) return ((Date.now() + offset - sync.seq) / 1000 - (sync.lead || 0)) * (sync.rate || 1);      // 큐 직후: 카운트가 끝나면 0초
+  if (!sync.run && myCue && myCue.song === sync.song && sync.seq - myCue.seq < 15 * 60000) return ((Date.now() + offset - myCue.seq) / 1000 - myCue.lead) * myCue.rate;   // 보컬이 수동이면 내 큐 시계로
   if (sync.ttl) return 0;
   if (sync.run && typeof sync.st === 'number') return sync.st + (Date.now() + offset - sync.seq) / 1000 * (sync.rate || 1);
   return typeof sync.pt === 'number' ? sync.pt : null;
@@ -100,6 +101,7 @@ function songTime(){
 /* ----- 화면 ----- */
 let shown = null, imgs = [];
 function setSong(name){
+  if (song !== name) myCue = null;
   song = name; nudge = 0; manualPos = 0;
   [...$('songs').children].forEach(b => b.classList.toggle('on', b.dataset.s === name));
   const S = D[name], sheet = $('sheet');
@@ -155,7 +157,12 @@ async function poll(){
   } catch (e) { $('state').className = ''; $('state').textContent = '연결 끊김 — 직접 넘길 수 있어요'; }
   polling = false;
 }
-setInterval(poll, 400); poll();
+let lastPoll = 0;
+setInterval(() => {
+  if (document.hidden) return;
+  const idle = !sync || Date.now() + offset - sync.seq > 3 * 60000;      // 3분 넘게 조용하면 3초에 한 번만
+  if (Date.now() - lastPoll >= (idle ? 3000 : 400)) { lastPoll = Date.now(); poll(); }
+}, 200); poll();
 
 /* ----- 조작 ----- */
 function move(d){
@@ -165,14 +172,14 @@ function move(d){
   shown = null; draw();
 }
 const myId = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
-let cueBusy = false;
+let cueBusy = false, myCue = null;
 async function cue(){
   const S = D[song]; if (!S || cueBusy) return;
   cueBusy = true; follow = true; nudge = 0; $('follow').classList.add('on'); $('follow').textContent = '보컬 따라가기';
   const rate = S.rate || 1, lead = 4 * (S.bar / 4) / rate;      // 합주 빠르기로 4박
   try {
     const t = Date.now(), r = await fetch('/api/prompter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cue: true, song, lead, rate, id: myId }) }), s = await r.json();
-    if (s && s.seq) { offset = s.now - (t + Date.now()) / 2; sync = s; shown = null; draw(); }
+    if (s && s.seq) { offset = s.now - (t + Date.now()) / 2; sync = s; myCue = { song, seq: s.seq, lead, rate }; shown = null; draw(); }
   } catch (e) { $('state').textContent = '큐 전송 실패 — 인터넷 확인'; }
   setTimeout(() => { cueBusy = false; }, 1500);
 }
