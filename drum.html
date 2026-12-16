@@ -46,7 +46,7 @@ button.on{border-color:var(--neon);color:var(--neon)}
 <body>
 <div id="app">
   <div id="top">
-    <a href="/prompter">‹ 가사</a>
+    <a href="/prompter">‹ 목록</a>
     <span id="song"></span><span id="where"></span><span id="state">시작을 기다리는 중</span>
     <span class="sp"></span>
     <button id="dark">어둡게</button>
@@ -152,7 +152,8 @@ async function poll(){
       offset = s.now - (t + Date.now()) / 2;
       const fresh = s.now - s.seq < 20 * 60000;      // 20분 넘게 아무도 안 넘겼으면 지난 공연의 기록으로 본다
       const changedSong = !sync || sync.song !== s.song;
-      if (!sync || sync.seq !== s.seq) { sync = fresh ? s : null; if (fresh && follow && s.song && (changedSong || song !== s.song)) setSong(s.song); if (fresh && follow) nudge = changedSong ? 0 : nudge; }
+      if (!sync || sync.seq !== s.seq) { sync = fresh ? s : null; const keep = fresh && picked; if (fresh) picked = null;      // 첫 화면에서 곡을 골라 들어왔으면 예전 기록 때문에 다른 곡으로 바뀌지 않게
+        if (fresh && follow && !keep && s.song && (changedSong || song !== s.song)) setSong(s.song); if (fresh && follow) nudge = changedSong ? 0 : nudge; }
     }
     const st = $('state'), live = sync && sync.song;
     st.className = live && follow ? 'live' : '';
@@ -205,7 +206,8 @@ $('dark').addEventListener('click', () => { dark = !dark; apply(); save(); });
 $('zoom').addEventListener('click', () => { full = !full; apply(); save(); shown = null; draw(); });
 function apply(){ $('sheet').classList.toggle('dark', dark); $('dark').classList.toggle('on', dark); $('zoom').classList.toggle('on', full); $('zoom').textContent = full ? '한 쪽 전체' : '폭에 맞춤'; }
 for (const name of Object.keys(D)) { const b = document.createElement('button'); b.textContent = name; b.dataset.s = name; b.addEventListener('click', () => { follow = false; $('follow').classList.remove('on'); $('follow').textContent = '자동 넘김 꺼짐'; setSong(name); }); $('songs').append(b); }
-apply(); setSong(null);
+let picked = null; try { const q = new URLSearchParams(location.search).get('s'); if (q && D[q]) picked = q; } catch (e) {}
+apply(); setSong(picked);
 let wake = null; const awake = async () => { try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {} };
 awake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') awake(); });
 for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault());

@@ -29,6 +29,9 @@ button.pri{background:var(--yellow);color:#14131c;border-color:var(--yellow);fon
 .opts select{font:inherit;background:#1c1c27;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
 #songs{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:18px 0}
 #songs button{text-align:left;font-size:18px;font-weight:700;padding:16px}
+#drums{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:10px 0 18px}
+#drums a{display:block;font-size:18px;font-weight:700;padding:16px;border:1px solid #3a3a4c;border-radius:10px;background:#1c1c27;color:inherit;text-decoration:none}
+#drums a small{display:block;color:var(--dim);font-weight:500;font-size:13px;margin-top:3px}
 #songs button small{display:block;color:var(--dim);font-weight:500;font-size:13px;margin-top:3px}
 #modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 4px}
 #modes>b{grid-column:1/-1;font-size:15px;color:#a9a9bb}
@@ -123,6 +126,8 @@ details li{margin:4px 0}
   <h1>가사 프롬프터</h1>
   <p>에어팟을 연결하고 <b>시작</b>을 누르세요. 곡 제목 화면에서 <b>첫 가사를 부르기 시작할 때 한 번</b> 누르면 그때부터 원곡 박자대로 절마다 자동으로 넘어가고, 곡이 끝나면 다음 곡 제목에서 기다려요.</p>
   <div id="songs"></div>
+  <b style="display:block;margin-top:6px">드럼 악보</b>
+  <div id="drums"></div>
   <div id="modes">
     <b>넘기는 방식</b>
     <label><input type="radio" name="mode" value="listen"><span><b>박자 듣고 진행</b><small>마이크로 드럼 박자를 재서 속도를 따라가요</small></span></label>
@@ -130,10 +135,10 @@ details li{margin:4px 0}
     <label><input type="radio" name="mode" value="manual"><span><b>전부 수동</b><small>누를 때만 넘어가요</small></span></label>
   </div>
   <div id="bpms" hidden></div>
-  <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기</b><small>이걸 켠 기기끼리 같은 장을 보여 줘요. 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
+  <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기 · 드럼 큐 받기</b><small>드럼이 큐를 주는 곡은 이걸 켜야 가사가 같이 출발해요. 켠 기기끼리 같은 장을 보여 주고, 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
-  <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><a href="/drum" style="color:#eaff00;font-size:15px">드럼 악보 화면 →</a><span class="sp"></span></div>
+  <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><span class="sp"></span></div>
   <ul id="checkOut" hidden></ul>
   <details>
     <summary>넘기는 방법</summary>
@@ -176,6 +181,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'prompter.v3';
 const DKEY = 'prompter.data';
 const DRUM_CUE = ['Pray', "Don't say lazy", 'more than words', 'Samurai Heart'];      // 드럼 화면에서 큐를 주는 곡
+{ const box = document.getElementById('drums'); for (const n of ["Don't say lazy", 'Samurai Heart', 'Pray', 'more than words']) { const l = document.createElement('a'); l.href = '/drum?s=' + encodeURIComponent(n); l.textContent = n; const m = document.createElement('small'); m.textContent = '악보 열기 · 큐로 곡 시작'; l.append(m); box.append(l); } }
 let DATA = window.LYRICS_DATA || { songs: [] };      // 편집 화면에서 저장한 가사가 있으면 아래에서 바꿔 끼운다
 const parse = () => PrompterCore.buildPages(DATA);
 let saved = {};
