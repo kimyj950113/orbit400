@@ -89,6 +89,8 @@ function posAt(S, T){
   if (nx && nx[1] >= A[i][1] && si + f > nx[1] + nx[2]) { si = nx[1]; f = nx[2]; }
   return si + Math.min(f, 0.99);
 }
+// 악보 1마디 첫 박이 원곡 시각으로 몇 초인지 (첫 기준점에서 거꾸로 센다). 큐 카운트는 정확히 여기서 끝난다
+function barOne(S){ const A = S.anc[0]; let t = A[0] - A[2] * S.sys[A[1]][3] * S.bar; for (let i = 0; i < A[1]; i++) t -= S.sys[i][3] * S.bar; return t; }
 function songTime(){
   if (!sync || !sync.song) return null;
   if (sync.cue) return ((Date.now() + offset - sync.seq) / 1000 - (sync.lead || 0)) * (sync.rate || 1);      // 큐 직후: 카운트가 끝나면 0초
@@ -116,8 +118,9 @@ function draw(){
   const S = D[song];
   // 큐 카운트: 곡 시각이 0보다 앞이면 남은 박을 크게 보여 준다
   const T0 = sync && sync.song === song ? songTime() : null, cnt = $('count');
-  if (S && T0 != null && T0 < 0 && T0 > -8) { cnt.hidden = false; cnt.textContent = Math.ceil(-T0 / (S.bar / 4)); } else cnt.hidden = true;
-  $('cue').hidden = !S;
+  const left = S && T0 != null ? (barOne(S) - T0) / (S.bar / 4) : 0;      // 1마디까지 남은 박
+  if (left > 0 && left <= (S.cnt || 4) + 0.5) { cnt.hidden = false; cnt.textContent = Math.min(S.cnt || 4, Math.ceil(left)); } else cnt.hidden = true;
+  $('cue').hidden = !S; if (S) $('cue').textContent = `▶ 큐 (${S.cnt || 4}박 뒤 시작)`;
   if (!S || !imgs.length || !imgs[0].naturalWidth) return;
   let pos; const T = follow ? songTime() : null;
   const mine = sync && sync.song === song;
@@ -176,7 +179,7 @@ let cueBusy = false, myCue = null;
 async function cue(){
   const S = D[song]; if (!S || cueBusy) return;
   cueBusy = true; follow = true; nudge = 0; $('follow').classList.add('on'); $('follow').textContent = '보컬 따라가기';
-  const rate = S.rate || 1, lead = 4 * (S.bar / 4) / rate;      // 합주 빠르기로 4박
+  const rate = S.rate || 1, lead = Math.max(0, ((S.cnt || 4) * (S.bar / 4) - barOne(S)) / rate);      // 합주 빠르기로 센 프리박이 끝나는 순간 = 악보 1마디 첫 박
   try {
     const t = Date.now(), r = await fetch('/api/prompter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cue: true, song, lead, rate, id: myId }) }), s = await r.json();
     if (s && s.seq) { offset = s.now - (t + Date.now()) / 2; sync = s; myCue = { song, seq: s.seq, lead, rate }; shown = null; draw(); }
