@@ -47,7 +47,7 @@ button.on{border-color:var(--neon);color:var(--neon)}
 <div id="app">
   <div id="top">
     <a href="/prompter">‹ 가사</a>
-    <span id="song"></span><span id="where"></span><span id="state">보컬 화면을 기다리는 중</span>
+    <span id="song"></span><span id="where"></span><span id="state">시작을 기다리는 중</span>
     <span class="sp"></span>
     <button id="dark">어둡게</button>
     <button id="zoom">한 쪽 전체</button>
@@ -57,7 +57,7 @@ button.on{border-color:var(--neon);color:var(--neon)}
     <div id="songs"></div>
     <span class="sp"></span>
     <button id="cue" class="cue">▶ 큐 (4박 뒤 시작)</button>
-    <button id="follow" class="on">보컬 따라가기</button>
+    <button id="follow" class="on">자동 넘김</button>
     <button id="up">▲ 윗줄</button><span id="off"></span><button id="down">▼ 아랫줄</button>
   </div>
 </div>
@@ -156,7 +156,7 @@ async function poll(){
     }
     const st = $('state'), live = sync && sync.song;
     st.className = live && follow ? 'live' : '';
-    st.textContent = !follow ? '직접 넘기는 중' : live ? (sync.cue ? '큐 보냄 — 보컬 화면 연결 대기' : sync.run ? '보컬 따라가는 중' : sync.ttl ? '곡 시작 대기' : '보컬 따라가는 중(수동)') : '보컬 화면을 기다리는 중';
+    st.textContent = !follow ? '직접 넘기는 중' : live ? (sync.cue ? '큐로 진행 중' : sync.run ? '자동으로 넘기는 중' : sync.ttl ? '곡 시작 대기' : '자동으로 넘기는 중(보컬 수동)') : '시작을 기다리는 중';
   } catch (e) { $('state').className = ''; $('state').textContent = '연결 끊김 — 직접 넘길 수 있어요'; }
   polling = false;
 }
@@ -178,7 +178,7 @@ const myId = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
 let cueBusy = false, myCue = null;
 async function cue(){
   const S = D[song]; if (!S || cueBusy) return;
-  cueBusy = true; follow = true; nudge = 0; $('follow').classList.add('on'); $('follow').textContent = '보컬 따라가기';
+  cueBusy = true; follow = true; nudge = 0; $('follow').classList.add('on'); $('follow').textContent = '자동 넘김';
   const rate = S.rate || 1, lead = Math.max(0, ((S.cnt || 4) * (S.bar / 4) - barOne(S)) / rate);      // 합주 빠르기로 센 프리박이 끝나는 순간 = 악보 1마디 첫 박
   try {
     const t = Date.now(), r = await fetch('/api/prompter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cue: true, song, lead, rate, id: myId }) }), s = await r.json();
@@ -196,7 +196,7 @@ addEventListener('keydown', e => {
   else if (e.key === 'c' || e.key === 'C') cue();
 });
 $('follow').addEventListener('click', () => {
-  follow = !follow; $('follow').classList.toggle('on', follow); $('follow').textContent = follow ? '보컬 따라가기' : '따라가기 꺼짐';
+  follow = !follow; $('follow').classList.toggle('on', follow); $('follow').textContent = follow ? '자동 넘김' : '자동 넘김 꺼짐';
   if (!follow) { const S = D[song], T = songTime(); manualPos = S && sync && sync.song === song && T != null ? Math.floor(posAt(S, T) + nudge) : Math.floor(manualPos); }
   else { nudge = 0; if (sync && sync.song && sync.song !== song) setSong(sync.song); }
   shown = null; draw();
@@ -204,7 +204,7 @@ $('follow').addEventListener('click', () => {
 $('dark').addEventListener('click', () => { dark = !dark; apply(); save(); });
 $('zoom').addEventListener('click', () => { full = !full; apply(); save(); shown = null; draw(); });
 function apply(){ $('sheet').classList.toggle('dark', dark); $('dark').classList.toggle('on', dark); $('zoom').classList.toggle('on', full); $('zoom').textContent = full ? '한 쪽 전체' : '폭에 맞춤'; }
-for (const name of Object.keys(D)) { const b = document.createElement('button'); b.textContent = name; b.dataset.s = name; b.addEventListener('click', () => { follow = false; $('follow').classList.remove('on'); $('follow').textContent = '따라가기 꺼짐'; setSong(name); }); $('songs').append(b); }
+for (const name of Object.keys(D)) { const b = document.createElement('button'); b.textContent = name; b.dataset.s = name; b.addEventListener('click', () => { follow = false; $('follow').classList.remove('on'); $('follow').textContent = '자동 넘김 꺼짐'; setSong(name); }); $('songs').append(b); }
 apply(); setSong(null);
 let wake = null; const awake = async () => { try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) {} };
 awake(); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') awake(); });
