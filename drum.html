@@ -51,7 +51,6 @@ button.on{border-color:var(--neon);color:var(--neon)}
     <span class="sp"></span>
     <button id="dark">어둡게</button>
     <button id="zoom">한 쪽 전체</button>
-    <button id="solo">보컬 넘김 무시</button>
   </div>
   <div id="view"><div id="sheet"><div id="band"><div id="bar"></div></div></div><div id="msg" hidden></div><div id="count" hidden></div></div>
   <div id="ctl">
@@ -67,8 +66,8 @@ button.on{border-color:var(--neon);color:var(--neon)}
 const $ = id => document.getElementById(id);
 const D = window.DRUM || {};
 let saved = {}; try { saved = JSON.parse(localStorage.getItem('drum.v1') || '{}') || {}; } catch (e) {}
-const save = () => { try { localStorage.setItem('drum.v1', JSON.stringify({ dark, full, solo })); } catch (e) {} };
-let dark = !!saved.dark, full = !!saved.full, solo = saved.solo !== false;      // solo: 큐를 준 뒤에는 보컬이 가사를 넘겨도 악보는 큐 시계대로만 간다
+const save = () => { try { localStorage.setItem('drum.v1', JSON.stringify({ dark, full })); } catch (e) {} };
+let dark = !!saved.dark, full = !!saved.full;
 let cueClock = null;                                           // 마지막 큐 {song, seq, lead, rate}
 let song = null, follow = true, nudge = 0, manualPos = 0;      // nudge: 따라가는 중에 줄 단위로 당기거나 미룬 양
 let sync = null, offset = 0;                                   // 보컬 화면이 올린 상태, 서버 시각 − 이 기기 시각
@@ -96,7 +95,7 @@ function barOne(S){ const A = S.anc[0]; let t = A[0] - A[2] * S.sys[A[1]][3] * S
 function songTime(){
   if (!sync || !sync.song) return null;
   if (sync.cue) return ((Date.now() + offset - sync.seq) / 1000 - (sync.lead || 0)) * (sync.rate || 1);      // 큐 직후: 카운트가 끝나면 0초
-  if (solo && cueClock && cueClock.song === sync.song && sync.seq - cueClock.seq < 15 * 60000) return ((Date.now() + offset - cueClock.seq) / 1000 - cueClock.lead) * cueClock.rate;   // 큐 시계만
+  if (sync.nd && cueClock && cueClock.song === sync.song && sync.seq - cueClock.seq < 15 * 60000) return ((Date.now() + offset - cueClock.seq) / 1000 - cueClock.lead) * cueClock.rate;   // 큐 시계만
   if (!sync.run && myCue && myCue.song === sync.song && sync.seq - myCue.seq < 15 * 60000) return ((Date.now() + offset - myCue.seq) / 1000 - myCue.lead) * myCue.rate;   // 보컬이 수동이면 내 큐 시계로
   if (sync.ttl) return 0;
   if (sync.run && typeof sync.st === 'number') return sync.st + (Date.now() + offset - sync.seq) / 1000 * (sync.rate || 1);
@@ -162,7 +161,7 @@ async function poll(){
     }
     const st = $('state'), live = sync && sync.song;
     st.className = live && follow ? 'live' : '';
-    st.textContent = !follow ? '직접 넘기는 중' : live ? (sync.cue || (solo && cueClock && cueClock.song === sync.song) ? '큐 시계로 넘기는 중' : sync.run ? '자동으로 넘기는 중' : sync.ttl ? '곡 시작 대기' : '자동으로 넘기는 중(보컬 수동)') : '시작을 기다리는 중';
+    st.textContent = !follow ? '직접 넘기는 중' : live ? (sync.cue || (sync.nd && cueClock && cueClock.song === sync.song) ? '큐 시계로 넘기는 중' : sync.run ? '자동으로 넘기는 중' : sync.ttl ? '곡 시작 대기' : '자동으로 넘기는 중(보컬 수동)') : '시작을 기다리는 중';
   } catch (e) { $('state').className = ''; $('state').textContent = '연결 끊김 — 직접 넘길 수 있어요'; }
   polling = false;
 }
@@ -208,9 +207,8 @@ $('follow').addEventListener('click', () => {
   shown = null; draw();
 });
 $('dark').addEventListener('click', () => { dark = !dark; apply(); save(); });
-$('solo').addEventListener('click', () => { solo = !solo; apply(); save(); shown = null; draw(); });
 $('zoom').addEventListener('click', () => { full = !full; apply(); save(); shown = null; draw(); });
-function apply(){ $('solo').classList.toggle('on', solo); $('solo').textContent = solo ? '보컬 넘김 무시' : '보컬 넘김 따라감'; $('sheet').classList.toggle('dark', dark); $('dark').classList.toggle('on', dark); $('zoom').classList.toggle('on', full); $('zoom').textContent = full ? '한 쪽 전체' : '폭에 맞춤'; }
+function apply(){ $('sheet').classList.toggle('dark', dark); $('dark').classList.toggle('on', dark); $('zoom').classList.toggle('on', full); $('zoom').textContent = full ? '한 쪽 전체' : '폭에 맞춤'; }
 for (const name of Object.keys(D)) { const b = document.createElement('button'); b.textContent = name; b.dataset.s = name; b.addEventListener('click', () => { follow = false; $('follow').classList.remove('on'); $('follow').textContent = '자동 넘김 꺼짐'; setSong(name); }); $('songs').append(b); }
 let picked = null; try { const q = new URLSearchParams(location.search).get('s'); if (q && D[q]) picked = q; } catch (e) {}
 apply(); setSong(picked);

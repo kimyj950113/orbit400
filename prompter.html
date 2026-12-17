@@ -38,9 +38,9 @@ button.pri{background:var(--yellow);color:#14131c;border-color:var(--yellow);fon
 #modes label{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer}
 #modes input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
 #modes small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
-#syncRow{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer;margin-top:10px}
-#syncRow input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
-#syncRow small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+#ndRow,#syncRow{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer;margin-top:10px}
+#ndRow input,#syncRow input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
+#ndRow small,#syncRow small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
 #bpms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
 #bpms label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#d5d5e2}
 #bpms small{color:var(--dim)}
@@ -136,6 +136,7 @@ details li{margin:4px 0}
   </div>
   <div id="bpms" hidden></div>
   <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기 · 드럼 큐 받기</b><small>드럼이 큐를 주는 곡은 이걸 켜야 가사가 같이 출발해요. 켠 기기끼리 같은 장을 보여 주고, 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
+  <label id="ndRow"><input type="checkbox" id="nodrum"><span><b>드럼 제외 (내가 넘겨도 드럼 악보는 그대로)</b><small>드럼이 큐로 시작한 곡에서, 내가 가사를 앞뒤로 넘겨도 드럼 악보는 큐 박자대로만 가요. 끄면 내가 넘길 때 드럼 악보도 같이 움직여요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
   <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><span class="sp"></span></div>
@@ -191,8 +192,9 @@ const bpms = saved.bpms || {};        // 'BPM 정해서 진행'에서 곡별로 
 let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
 $('sync').checked = !!saved.sync; $('sync').addEventListener('change', save);
+$('nodrum').checked = saved.nodrum !== false; $('nodrum').addEventListener('change', save);
 
-function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, sync: $('sync').checked })); } catch (e) {} }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, sync: $('sync').checked, nodrum: $('nodrum').checked })); } catch (e) {} }
 function updateCount(){
   const p = parse(), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
@@ -405,7 +407,7 @@ let lastSeq = 0, following = false, polling = false, joined = false;
 function pushState(soft){      // soft=true: 어느 곡인지만 알리고(드럼 화면용) 다른 가사 화면은 움직이지 않는다
   if (!armed || !$('sync').checked) return;
   fetch('/api/prompter', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: myId, idx, n: pages.length, song: pages[idx].song, st: running ? songTime() : undefined, rate, run: running, pt: pages[idx].t, ttl: !!pages[idx].title, soft: soft === true }) })
+    body: JSON.stringify({ id: myId, idx, n: pages.length, song: pages[idx].song, st: running ? songTime() : undefined, rate, run: running, pt: pages[idx].t, ttl: !!pages[idx].title, soft: soft === true, nd: $('nodrum').checked }) })
     .then(r => r.json()).then(s => { if (s.seq > lastSeq) lastSeq = s.seq; }).catch(() => {});
 }
 async function pollState(){
