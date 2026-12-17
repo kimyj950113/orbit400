@@ -128,7 +128,7 @@ details li{margin:4px 0}
   <div id="songs"></div>
   <b style="display:block;margin-top:6px">드럼 악보</b>
   <div id="drums"></div>
-  <div id="modes">
+  <div id="modes" hidden>
     <b>넘기는 방식</b>
     <label><input type="radio" name="mode" value="listen"><span><b>박자 듣고 진행</b><small>마이크로 드럼 박자를 재서 속도를 따라가요</small></span></label>
     <label><input type="radio" name="mode" value="bpm"><span><b>BPM 정해서 진행</b><small>곡마다 정한 BPM대로 넘어가요</small></span></label>
@@ -143,7 +143,7 @@ details li{margin:4px 0}
   <details>
     <summary>넘기는 방법</summary>
     <ul>
-      <li><b>누르면 항상 다음 장</b>으로 넘어가고, 그 장 첫 줄에 시계가 다시 맞춰져요. 자동이 밀렸을 때 다음 절 첫 줄 직전에 한 번 누르면 돼요. 'BPM 정해서 진행'일 땐 상단 − / +로 1 BPM씩 바꿀 수 있어요.</li>
+      <li><b>누르면 항상 다음 장</b>으로 넘어가고, 그 장 첫 줄에 시계가 다시 맞춰져요. 자동이 밀렸을 때 다음 절 첫 줄 직전에 한 번 누르면 돼요.</li>
       <li><b>박자 듣고 진행</b>: 아이패드 마이크로 드럼 박자를 재서 곡 속도를 따라가요. 상단에 <code>♩190 · 95%</code>처럼 잰 BPM과 속도가 보여요. 위치(몇 절인지)는 못 맞추니, 구성이 달라졌을 땐 한 번 눌러 주세요.</li>
       <li><b>에어팟</b>: 한 번 또는 두 번 누르면 다음, 세 번 누르면 이전. 에어팟이 이 기기에 연결된 상태에서 '시작'을 눌러야 해요.</li>
       <li><b>화면</b>: 아래쪽 <b>◀ 이전 / 다음 ▶</b> 버튼, 또는 가사 화면 오른쪽 절반을 누르면 다음, 왼쪽 절반을 누르면 이전. <b>⏮ 이 곡 처음</b>은 그 곡 제목으로 돌아가요.</li>
@@ -186,7 +186,7 @@ let DATA = window.LYRICS_DATA || { songs: [] };      // 편집 화면에서 저�
 const parse = () => PrompterCore.buildPages(DATA);
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) {}
-let mode = saved.mode || 'listen', auto = mode !== 'manual';
+let mode = 'listen', auto = mode !== 'manual';
 const bpms = saved.bpms || {};        // 'BPM 정해서 진행'에서 곡별로 정한 BPM
 let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
