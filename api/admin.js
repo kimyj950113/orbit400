@@ -1,8 +1,13 @@
+import { createHash } from 'node:crypto';
 import { db, key, validToken, authRole, send, publicView, clientIp, PRICE, MAX_QTY, EXPENSES, UNMATCHED } from './_lib.js';
 
 // 신청 없이 입금만 한 사람(walkin)은 목록 맨 위에 고정해 보여 주려고 표시와 메모를 함께 내려 준다
 const extra = o => (o.walkin ? { walkin: true, note: o.note || '' } : {});
-const adminView = (o, token) => ({ ...publicView(o, token), ...extra(o), phone: o.phone });
+const adminViewFull = (o, token) => ({ ...publicView(o, token), ...extra(o), phone: o.phone });
+// 현장 스태프(1220)에게는 티켓 코드 대신 이 서버만 풀 수 있는 대리 코드를 주고 전화번호는 가린다
+const handle = t => 'h' + createHash('sha256').update(`${t}:${process.env.ADMIN_PASSWORD || ''}`).digest('hex').slice(0, 23);
+const viewerView = (o, t) => ({ ...publicView(o, handle(t)), ...extra(o), phone: String(o.phone || '').replace(/^(\d{3})\d{3,4}(\d{4})$/, '$1-****-$2') });
+const VIEWER_ACTIONS = new Set(['confirm', 'checkin']);      // 현장 스태프가 할 수 있는 일: 입금 확인, 입장 처리(스캔 포함)
 
 // GET  /api/admin            → 전체 주문 목록 (보기 전용 비밀번호면 티켓 코드는 빼고 전화번호는 가려서)
 // POST /api/admin {token, action}  action: confirm | unconfirm | checkin | uncheck | cancel | restore | reprice | qty(+qty) | delete
@@ -24,18 +29,23 @@ export default async function handler(req, res) {
       if (!tokens.length) return send(res, 200, { role, orders: [], expenses: EXPENSES, unmatched: UNMATCHED });
       const rows = await r.mget(...tokens.map(key.order));
       const orders = tokens.map((t, i) => rows[i] && (role === 'admin'
-        ? adminView(rows[i], t)
-        : { ...publicView(rows[i], `v${i}`), ...extra(rows[i]), phone: String(rows[i].phone || '').replace(/^(\d{3})\d{3,4}(\d{4})$/, '$1-****-$2') })).filter(Boolean);
+        ? adminViewFull(rows[i], t)
+        : viewerView(rows[i], t))).filter(Boolean);
       return send(res, 200, { role, orders, expenses: EXPENSES, unmatched: UNMATCHED });
     }
 
     if (req.method === 'POST') {
-      if (role !== 'admin') return send(res, 403, { error: '보기 전용 비밀번호로는 바꿀 수 없어요.' });
-      const { token, action, qty } = typeof req.body === 'object' && req.body ? req.body : {};
+      let { token, action, qty } = typeof req.body === 'object' && req.body ? req.body : {};
+      if (role !== 'admin' && !VIEWER_ACTIONS.has(action)) return send(res, 403, { error: '이 비밀번호로는 입금 확인과 입장 처리만 할 수 있어요.' });
       if (!validToken(token)) return send(res, 400, { error: '코드가 올바르지 않아요.' });
+      let o = await r.get(key.order(token));
+      if (!o && role !== 'admin') {      // 목록에서 누른 대리 코드 → 실제 티켓 찾기 (QR 스캔은 실제 코드라 위에서 바로 찾는다)
+        const real = (await r.zrange(key.index, 0, -1)).find(t => handle(t) === token);
+        if (real) { token = real; o = await r.get(key.order(real)); }
+      }
       const k = key.order(token);
-      const o = await r.get(k);
       if (!o) return send(res, 404, { error: '없는 티켓이에요.', code: 'not_found' });
+      const adminView = role === 'admin' ? adminViewFull : viewerView;
       const now = Date.now();
 
       switch (action) {
