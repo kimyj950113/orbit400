@@ -211,7 +211,7 @@ function drawList() {
     const lim = { pending: `<button class="p" data-a="confirm">입금 확인</button>`, paid: `<button class="c" data-a="checkin">입장 처리</button>` }[o.status] || '';      // 현장 스태프: 입금 확인·입장 처리만
     return `<div class="row${o.walkin ? ' pin' : ''}" style="--s:${c}" data-t="${esc(o.token)}">
       <div><div class="who">${o.walkin ? '<span class="tag" style="--s:var(--bad)">신청 미확인</span>' : ''}<span class="tag">${l}</span>${esc(o.name)} <small>${o.qty}명 · ${won(o.amount)}</small></div>
-      <div class="meta"><span>입금자 ${esc(o.depositor)}</span><span>${o.walkin ? esc(o.note || '연락처 없음') : esc(phoneFmt(o.phone))}</span><span>${o.walkin ? '입금' : '신청'} ${fmt(o.createdAt)}</span>${o.paidAt ? `<span>입금 확인 ${fmt(o.paidAt)}</span>` : ''}${o.checkedInAt ? `<span>입장 ${fmt(o.checkedInAt)}</span>` : ''}${ro ? '' : `<a href="/t/${esc(o.token)}" target="_blank" rel="noopener">티켓 링크</a>`}</div></div>
+      <div class="meta"><span>입금자 ${esc(o.depositor)}</span><span>${o.walkin ? esc(o.note || '연락처 없음') : esc(phoneFmt(o.phone))}</span><span>${o.walkin ? '입금' : '신청'} ${fmt(o.createdAt)}</span>${o.checkedInAt ? `<span>입장 ${fmt(o.checkedInAt)}</span>` : ''}${ro ? '' : `<a href="/t/${esc(o.token)}" target="_blank" rel="noopener">티켓 링크</a>`}</div></div>
       <div class="acts">${ro ? lim : acts}</div></div>`;
   }).join('');
 }
