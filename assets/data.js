@@ -19,7 +19,7 @@ export const TEAMS = [
     id: 'homura', k: '炎', color: 'var(--t1)', ko: '호무라엔진바스터즈', jp: 'ホムラエンジンバスターズ', en: 'HOMURA ENGINE BUSTERS',
     art: 'flame', start: '17:00', end: '17:40',
     parts: { V: ['정시엽'], G: ['주성헌', '길민지', '사영준'], B: ['윤태웅'], K: ['서기연'], D: ['김보경'] },
-    songs: [['Orange', 'SPYAIR', '3:55'], ['Inferno', 'Mrs. GREEN APPLE', '3:33'], ['역광', 'Ado', '3:58'], ['Lily', 'LUCK LIFE', '4:24'], ['White Noise', 'Official髭男dism', '4:14'], ['벚꽃만월', 'SPYAIR', '3:39'], ['Chainsaw Blood', 'Vaundy', '3:21'], ['사랑감기에 실려', 'Vaundy', '4:16']],
+    songs: [['Inferno', 'Mrs. GREEN APPLE', '3:33'], ['벚꽃만월', 'SPYAIR', '3:39'], ['White Noise', 'Official髭男dism', '4:14'], ['사랑감기에 실려', 'Vaundy', '4:16'], ['Orange', 'SPYAIR', '3:55'], ['Lily', 'LUCK LIFE', '4:24'], ['역광', 'Ado', '3:58'], ['Chainsaw Blood', 'Vaundy', '3:21']],
     total: '31:20',
   },
   {
