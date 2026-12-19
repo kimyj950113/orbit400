@@ -43,13 +43,13 @@ p{color:var(--dim);font-size:14px;line-height:1.6;margin:0;max-width:560px}
     <label>첫 음 <select id="base"></select></label>
     <label>소리 크기 <input id="vol" type="range" min="0" max="100" value="70"></label>
   </div>
-  <p>도레미파솔파미레도를 3초 동안 치고 2초 쉬어요. 반음씩 한 옥타브 올라갔다가 다시 반음씩 내려와요 (25번, 약 2분). 쉬는 2초 뒤에 다음 음으로 넘어가요.</p>
+  <p>도레미파솔파미레도를 5초 동안 치고 2초 쉬어요. 반음씩 한 옥타브 올라갔다가 다시 반음씩 내려와요 (25번, 약 3분). 쉬는 2초 뒤에 다음 음으로 넘어가요.</p>
 </main>
 <script>
 const $ = id => document.getElementById(id);
 const NAMES = ['도', '도#', '레', '레#', '미', '파', '파#', '솔', '솔#', '라', '라#', '시'];
 const STEPS = [0, 2, 4, 5, 7, 5, 4, 2, 0];                 // 도레미파솔파미레도 (장조 모양 그대로 옮긴다)
-const PLAY = 3, REST = 2, CYCLE = PLAY + REST, NOTE = PLAY / STEPS.length;
+const PLAY = 5, REST = 2, CYCLE = PLAY + REST, NOTE = PLAY / STEPS.length;
 const ORDER = [...Array(13).keys(), ...[...Array(12).keys()].reverse()];      // 0..12 올라갔다가 11..0 내려온다 = 25번
 const name = m => NAMES[((m % 12) + 12) % 12];
 const freq = m => 440 * Math.pow(2, (m - 69) / 12);

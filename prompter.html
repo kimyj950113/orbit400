@@ -191,10 +191,10 @@ let mode = 'listen', auto = mode !== 'manual';
 const bpms = saved.bpms || {};        // 'BPM 정해서 진행'에서 곡별로 정한 BPM
 let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
-$('sync').checked = !!saved.sync; $('sync').addEventListener('change', save);
+$('sync').checked = saved.syncOn !== false;      // 기본으로 켬: 프롬프터를 띄운 기기끼리 같은 장, 드럼 큐도 받음 $('sync').addEventListener('change', save);
 $('nodrum').checked = saved.nodrum !== false; $('nodrum').addEventListener('change', save);
 
-function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, sync: $('sync').checked, nodrum: $('nodrum').checked })); } catch (e) {} }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, syncOn: $('sync').checked, nodrum: $('nodrum').checked })); } catch (e) {} }
 function updateCount(){
   const p = parse(), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
