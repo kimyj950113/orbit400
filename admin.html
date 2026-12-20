@@ -76,6 +76,10 @@ main{padding-block:22px 60px}
 .cam .idle{position:absolute;inset:0;display:grid;place-items:center;color:var(--paper);text-align:center;padding:20px}
 .result{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:var(--rc);color:#fff;text-align:center}
 [hidden]{display:none!important}
+.cam.off .frame{display:none}
+.cam .idle p{margin:0 0 12px;font-size:15px;line-height:1.55}
+.cam .idle .ec{opacity:.55;font-size:12px}
+.cam .idle .fb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .result .big{font-family:var(--f-disp);font-size:clamp(48px,14vw,96px);line-height:1}
 .result .nm{font-family:var(--f-ko);font-size:clamp(28px,8vw,48px);margin-top:10px}
 .result p{font-size:18px;margin:10px 0 0}
@@ -275,30 +279,78 @@ function stopCam() { cancelAnimationFrame(raf); clearTimeout(camOff); if (stream
 function restCam() { cancelAnimationFrame(raf); clearTimeout(camOff); if (stream) camOff = setTimeout(stopCam, 600000); }
 function drawScan() {
   app.innerHTML = `<div class="scan">
-    <div class="cam"><video id="v" playsinline muted></video><div class="frame"></div><div class="idle" id="idle"><button class="btn" id="go" style="background:var(--yellow);color:var(--ink)">카메라 켜기</button></div></div>
+    <div class="cam off"><video id="v" playsinline muted autoplay></video><div class="frame"></div><div class="idle" id="idle"><button class="btn" id="go" style="background:var(--yellow);color:var(--ink)">카메라 켜기</button></div></div>
+    <input type="file" id="shot" accept="image/*" capture="environment" hidden>
     <form class="manual" id="mf"><input id="code" placeholder="이름으로 찾기" aria-label="이름으로 찾기"><button class="btn">찾기</button></form>
     <p class="sm">관객의 티켓 QR을 네모 안에 비추면 바로 입장 처리돼요. QR이 안 찍히면 이름으로 찾아서 예매 탭에서 입장 처리하세요.</p></div>`;
-  $('#go').onclick = startCam;
+  $('#go').onclick = startCam; $('#shot').onchange = readShot;
   $('#mf').onsubmit = e => { e.preventDefault(); q = $('#code').value.trim(); filter = 'all'; tab = 'orders'; document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === 'orders')); draw(); };
   if (camLive()) attachCam();
+}
+// 뒤 카메라를 먼저 찾고, 조건이 안 맞는 기기면 조건을 풀어서 다시 연다. 권한 거부는 다시 물어도 같으니 바로 멈춘다.
+async function openCam() {
+  const md = navigator.mediaDevices;
+  if (!md || !md.getUserMedia) throw Object.assign(new Error('getUserMedia 없음'), { name: 'NoCameraApi' });
+  let last;
+  for (const video of [{ facingMode: 'environment', width: { ideal: 1280 } }, { facingMode: 'environment' }, true]) {
+    try { return await md.getUserMedia({ video, audio: false }); }
+    catch (e) { last = e; if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) break; }
+  }
+  throw last;
+}
+function camHelp(e) {
+  const n = (e && e.name) || '', ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (/KAKAOTALK|NAVER\(|Instagram|FBAN|FBAV|Line\//i.test(ua)) return '이 앱 안의 브라우저는 카메라를 못 써요. 메뉴에서 <b>다른 브라우저로 열기</b>(크롬·사파리)를 눌러 주세요.';
+  if (n === 'NotAllowedError' || n === 'SecurityError') {
+    if (ios && /CriOS|FxiOS|EdgiOS/.test(ua)) return '카메라가 막혀 있어요. 권한 창이 뜨면 <b>허용</b>을 누르세요. 창이 안 뜨면 아이폰 <b>설정 → Chrome → 카메라</b>를 켜 주세요.';
+    if (ios) return '카메라가 막혀 있어요. 주소창 왼쪽 메뉴 → <b>웹 사이트 설정 → 카메라 → 허용</b>으로 바꿔 주세요.';
+    return '카메라가 막혀 있어요. <b>주소창 왼쪽 아이콘 → 권한 → 카메라 → 허용</b>으로 바꾼 뒤 다시 켜기를 누르세요.';
+  }
+  if (n === 'NotReadableError' || n === 'AbortError') return '다른 앱이나 탭이 카메라를 쓰고 있어요. 카메라 앱·영상통화·다른 탭을 닫고 다시 켜 주세요.';
+  if (n === 'NotFoundError' || n === 'OverconstrainedError') return '이 기기에서 카메라를 찾지 못했어요.';
+  return '카메라를 켜지 못했어요.';
+}
+function camFail(e) {
+  const i = $('#idle'); if (!i) return;
+  i.hidden = false; i.parentNode.classList.add('off');
+  i.innerHTML = `<div><p>${camHelp(e)}</p><div class="fb"><button class="btn" id="go" style="background:var(--yellow);color:var(--ink)">다시 켜기</button><button class="btn" id="shotBtn" style="background:#fff;color:var(--ink)">사진으로 찍어 읽기</button></div><p class="ec" style="margin:12px 0 0">오류: ${esc((e && e.name) || '알 수 없음')}</p></div>`;
+  $('#go').onclick = startCam; $('#shotBtn').onclick = () => $('#shot').click();
 }
 async function startCam() {
   if (starting) return;
   if (!camLive()) {
     starting = true;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
-    } catch {
-      starting = false; stream = null;
-      const i = $('#idle');
-      if (i) { i.innerHTML = '<div><p>카메라를 쓸 수 없어요. 브라우저 설정에서 카메라 권한을 허용해 주세요.</p><button class="btn" id="go" style="background:var(--yellow);color:var(--ink)">다시 켜기</button></div>'; $('#go').onclick = startCam; }
-      return;
-    }
+    try { stream = await openCam(); }
+    catch (e) { starting = false; stream = null; camFail(e); return; }
     starting = false;
     const mine = stream;
     mine.getVideoTracks().forEach(t => t.onended = () => { if (stream === mine && !camLive()) camLost(); });
   }
   attachCam();
+}
+// 카메라 권한이 막힌 폰용: 기본 카메라로 사진을 찍어서 QR을 읽는다(사이트 카메라 권한이 필요 없다).
+async function readShot(ev) {
+  const f = ev.target.files && ev.target.files[0]; ev.target.value = '';
+  if (!f) return;
+  let text = null;
+  try {
+    const url = URL.createObjectURL(f);
+    const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url; });
+    const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
+    for (const max of [1000, 1600, 600]) {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+      ctx.drawImage(img, 0, 0, cv.width, cv.height);
+      if ('BarcodeDetector' in window) { try { const r = await new BarcodeDetector({ formats: ['qr_code'] }).detect(cv); text = r[0]?.rawValue || null; } catch {} }
+      if (!text && window.jsQR) text = jsQR(ctx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height)?.data || null;
+      if (text) break;
+    }
+    URL.revokeObjectURL(url);
+  } catch {}
+  if (!text) { toast('사진에서 QR을 못 찾았어요. QR이 크게 나오게 다시 찍어 주세요'); return; }
+  if (!/\/t\/[A-Za-z0-9]{12,40}/.test(text) && !/^[A-Za-z0-9]{12,40}$/.test(text)) { toast('이 공연 티켓 QR이 아니에요'); return; }
+  await handleCode(text);
 }
 function camLost() { stopCam(); if (tab === 'scan' && $('#idle')) drawScan(); }
 function attachCam() {
@@ -306,7 +358,7 @@ function attachCam() {
   const v = $('#v');
   if (!v) { restCam(); return; }
   const mine = stream;
-  v.srcObject = mine; $('#idle').hidden = true;
+  v.srcObject = mine; $('#idle').hidden = true; v.parentNode.classList.remove('off');
   v.play().catch(() => {});
   if (!detector && 'BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch { detector = null; } }
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
