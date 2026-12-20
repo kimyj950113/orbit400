@@ -38,9 +38,9 @@ button.pri{background:var(--yellow);color:#14131c;border-color:var(--yellow);fon
 #modes label{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer}
 #modes input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
 #modes small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
-#ndRow,#syncRow{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer;margin-top:10px}
-#ndRow input,#syncRow input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
-#ndRow small,#syncRow small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
+#micRow,#ndRow,#syncRow{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:#12121a;cursor:pointer;margin-top:10px}
+#micRow input,#ndRow input,#syncRow input{width:20px;height:20px;margin-top:2px;accent-color:var(--yellow)}
+#micRow small,#ndRow small,#syncRow small{display:block;color:var(--dim);font-size:13px;margin-top:2px}
 #bpms{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:10px}
 #bpms label{display:flex;flex-direction:column;gap:5px;font-size:14px;color:#d5d5e2}
 #bpms small{color:var(--dim)}
@@ -137,6 +137,7 @@ details li{margin:4px 0}
   <div id="bpms" hidden></div>
   <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기 · 드럼 큐 받기</b><small>드럼이 큐를 주는 곡은 이걸 켜야 가사가 같이 출발해요. 켠 기기끼리 같은 장을 보여 주고, 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
   <label id="ndRow"><input type="checkbox" id="nodrum"><span><b>드럼 제외 (내가 넘겨도 드럼 악보는 그대로)</b><small>드럼이 큐로 시작한 곡에서, 내가 가사를 앞뒤로 넘겨도 드럼 악보는 큐 박자대로만 가요. 끄면 내가 넘길 때 드럼 악보도 같이 움직여요.</small></span></label>
+  <label id="micRow"><input type="checkbox" id="useMic"><span><b>이 기기 마이크로 박자 듣기</b><small>에어팟을 버튼으로 쓰는 기기는 마이크를 켜면 버튼이 안 먹어요. 에어팟이 연결돼 있으면 자동으로 마이크를 쓰지 않고, 그래도 안 넘어가면 이걸 끄세요. 끄면 합주 빠르기로 넘어가요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
   <div class="row" id="testRow"><button id="test">에어팟·워치 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
   <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><a href="/warmup" style="color:#eaff00;font-size:15px">목풀기 →</a><span class="sp"></span></div>
@@ -193,8 +194,9 @@ let pages = [], idx = 0, fs = saved.fs || 64, armed = false;
 
 $('sync').checked = saved.syncOn !== false;      // 기본으로 켬: 프롬프터를 띄운 기기끼리 같은 장, 드럼 큐도 받음 $('sync').addEventListener('change', save);
 $('nodrum').checked = saved.nodrum !== false; $('nodrum').addEventListener('change', save);
+$('useMic').checked = saved.useMic !== false; $('useMic').addEventListener('change', save);
 
-function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, syncOn: $('sync').checked, nodrum: $('nodrum').checked })); } catch (e) {} }
+function save(){ try { localStorage.setItem(KEY, JSON.stringify({ fs, idx, mode, bpms, syncOn: $('sync').checked, nodrum: $('nodrum').checked, useMic: $('useMic').checked })); } catch (e) {} }
 function updateCount(){
   const p = parse(), box = $('songs');
   $('count').textContent = p.length ? `${p.filter(x => x.title).length + (p[0].title ? 0 : 1)}곡 · ${p.length}장` : '';
@@ -320,7 +322,7 @@ function setRate(d){            // 'BPM 설정' 모드에서 무대 화면의 �
 }
 
 /* 박자 듣기: 마이크로 드럼 박자를 재서(원곡 BPM의 ±12% 안에서) 곡 속도를 따라간다 */
-let mic = null, quietUntil = 0, liveBpm = 0, lastGood = 0;
+let mic = null, quietUntil = 0, liveBpm = 0, lastGood = 0, btBlock = false;
 const HOP = 128, WIN = 12;
 async function listenStart(){
   if (mic) return true;
@@ -329,13 +331,15 @@ async function listenStart(){
     quietUntil = Date.now() + 4000;       // 마이크가 켜지며 무음 오디오가 잠깐 멈춰도 '다음'으로 치지 않는다
     const want = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
     ctx = new (window.AudioContext || window.webkitAudioContext)();
-    let stream = await navigator.mediaDevices.getUserMedia({ audio: want });
-    // 에어팟 마이크가 잡혔으면 기기 내장 마이크로 바꾼다 (에어팟은 주머니 속이고, 통화 모드로 바뀌면 버튼이 달라질 수 있다)
-    const bt = /airpods|bluetooth|hands-?free|headset/i;
-    if (bt.test(stream.getAudioTracks()[0].label)) {
-      const alt = (await navigator.mediaDevices.enumerateDevices()).find(d => d.kind === 'audioinput' && d.label && !bt.test(d.label));
-      if (alt) { stream.getTracks().forEach(t => t.stop()); stream = await navigator.mediaDevices.getUserMedia({ audio: { ...want, deviceId: { exact: alt.deviceId } } }); }
-    }
+    // 에어팟(블루투스 헤드셋)이 연결된 기기는 마이크를 쓰지 않는다: 마이크가 켜져 있으면 iOS가 에어팟 누름을
+    // '마이크 음소거'로 받아서("…(으)로 마이크를 제어할 수 없음" 알림) 다음 장 신호가 오지 않는다
+    const bt = /airpods|에어팟|bluetooth|블루투스|hands-?free|headset|헤드셋/i;
+    const inputs = async () => { try { return (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput'); } catch (e) { return []; } };
+    btBlock = (await inputs()).some(d => bt.test(d.label));
+    if (btBlock) { ctx.close().catch(() => {}); return false; }
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: want });
+    btBlock = bt.test(stream.getAudioTracks()[0].label) || (await inputs()).some(d => bt.test(d.label));      // 기기 이름은 마이크 허용 뒤에야 보인다
+    if (btBlock) { stream.getTracks().forEach(t => t.stop()); ctx.close().catch(() => {}); return false; }
     if (ctx.state !== 'running') ctx.resume().catch(() => {});
     const src = ctx.createMediaStreamSource(stream), proc = ctx.createScriptProcessor(2048, 1, 1), mute = ctx.createGain();
     mute.gain.value = 0;
@@ -389,7 +393,7 @@ const MODES = { listen: '박자 듣는 중', bpm: 'BPM 설정', manual: '수동'
 function showRate(){
   const p = pages[idx] || {}, ref = p.bpm, bpmMode = mode === 'bpm' && !!ref;
   $('slow').hidden = $('fast').hidden = !bpmMode;
-  $('modeTxt').textContent = following ? '다른 기기 따라가는 중' : mode === 'listen' && !mic ? '마이크 꺼짐 · 원곡 속도' : MODES[mode];
+  $('modeTxt').textContent = following ? '다른 기기 따라가는 중' : mode === 'listen' && !mic ? (btBlock ? '에어팟 연결됨 · 마이크 안 씀' : '마이크 꺼짐 · 합주 속도') : MODES[mode];
   $('rate').textContent = mode === 'manual' || !ref ? '' : mode === 'bpm' ? '♩' + Math.round(ref * rate)
     : (liveBpm ? '♩' + Math.round(liveBpm) : mic ? '박자 찾는 중' : '') + ' · ' + Math.round(rate * 100) + '%';
 }
@@ -508,7 +512,7 @@ function start(from){
   $('edit').hidden = true; $('stage').hidden = false;
   try { if (!(history.state && history.state.stage)) history.pushState({ stage: true }, ''); } catch (e) {}
   armRemote(); keepAwake(); render(); save();
-  setListen(mode === 'listen');
+  setListen(mode === 'listen' && $('useMic').checked);
 }
 $('start').addEventListener('click', () => start(0));
 // 곡 목록으로 나가기. 브라우저 '뒤로'(버튼·화면 밀기)로도 똑같이 나가도록 기록을 한 칸 쌓아 둔다.
