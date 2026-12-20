@@ -138,7 +138,7 @@ details li{margin:4px 0}
   <label id="syncRow"><input type="checkbox" id="sync"><span><b>여러 기기 같이 보기 · 드럼 큐 받기</b><small>드럼이 큐를 주는 곡은 이걸 켜야 가사가 같이 출발해요. 켠 기기끼리 같은 장을 보여 주고, 어느 기기에서 넘겨도 다 같이 넘어가요. 인터넷이 필요해요.</small></span></label>
   <label id="ndRow"><input type="checkbox" id="nodrum"><span><b>드럼 제외 (내가 넘겨도 드럼 악보는 그대로)</b><small>드럼이 큐로 시작한 곡에서, 내가 가사를 앞뒤로 넘겨도 드럼 악보는 큐 박자대로만 가요. 끄면 내가 넘길 때 드럼 악보도 같이 움직여요.</small></span></label>
   <div class="row"><span id="count"></span><span class="sp"></span><button id="start" class="pri">처음부터 시작</button></div>
-  <div class="row" id="testRow"><button id="test">에어팟 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
+  <div class="row" id="testRow"><button id="test">에어팟·워치 버튼 테스트</button><span id="testTxt">마이크 없이 버튼 신호만 확인해요</span></div>
   <div class="row" id="checkRow"><button id="check">기기 점검</button><a href="/prompter-map" style="color:#eaff00;font-size:15px">가사 구성 보기·고치기 →</a><a href="/warmup" style="color:#eaff00;font-size:15px">목풀기 →</a><span class="sp"></span></div>
   <ul id="checkOut" hidden></ul>
   <details>
@@ -441,7 +441,7 @@ setInterval(pollState, 400);
 
 /* 에어팟 등 미디어 버튼: 무음 오디오를 재생해 이 페이지를 '지금 재생 중'으로 만들고 신호를 가로챈다 */
 let audio = null, remoteTimer = 0;
-const SIG = { play: '재생', pause: '정지', nexttrack: '다음 곡', previoustrack: '이전 곡', audio: '오디오 멈춤' };
+const SIG = { play: '다음', pause: '다음', nexttrack: '다음', previoustrack: '이전', audio: '다음' };   // 프롬프터가 하는 동작으로 보여 준다(한 번 누름 = 다음)
 let sigCount = 0;
 function markRemote(name){
   sigCount++;
@@ -521,7 +521,7 @@ $('nextBtn').addEventListener('click', () => step(1));
 $('restart').addEventListener('click', () => { let i = idx; while (i > 0 && !pages[i].title) i--; running = false; following = false; go(i); tick(); });
 $('test').addEventListener('click', async () => {
   testing = true; sigCount = 0; $('testTxt').className = '';
-  $('testTxt').textContent = (await armRemote()) ? '에어팟을 한 번 눌러 보세요…' : '이 브라우저에서는 리모컨을 쓸 수 없어요';
+  $('testTxt').textContent = (await armRemote()) ? '에어팟이나 워치 버튼을 한 번 눌러 보세요…' : '이 브라우저에서는 리모컨을 쓸 수 없어요';
 });
 $('check').addEventListener('click', async () => {
   const out = $('checkOut'); out.hidden = false; out.textContent = '';
