@@ -28,6 +28,7 @@ export default async function handler(req, res) {
       const num = (v, lo, hi) => (typeof v === 'number' && v >= lo && v <= hi ? v : undefined);
       if (typeof b.song === 'string' && b.song.length <= 80) st.song = b.song;
       st.st = num(b.st, -30, 3600); st.rate = num(b.rate, 0.5, 1.5); st.pt = num(b.pt, 0, 3600);
+      if (typeof b.at === 'number' && Math.abs(b.at - Date.now()) < 10000) st.at = Math.round(b.at);      // 보낸 기기가 잰 '보낸 순간의 서버 시각' (올라오는 데 걸린 시간을 빼기 위해)
       st.run = b.run === true; st.ttl = b.ttl === true; if (b.soft === true) st.soft = true; if (b.nd === true) st.nd = true;      // nd: 보컬이 넘겨도 드럼 악보는 큐 시계대로
       await db().set(KEY, st, { ex: 6 * 3600 });
       cache = st; checked = Date.now();

@@ -305,8 +305,8 @@ function tick(){
   if (p.title) { w.textContent = auto && n && n.t != null ? (DRUM_CUE.includes(p.song) && $('sync').checked ? '드럼 큐를 기다리는 중 (첫 가사에 직접 눌러도 돼요)' : '첫 가사 들어갈 때 누르세요') : ''; bar.style.width = '0'; return; }
   if (!auto || !running || p.t == null) { w.textContent = ''; bar.style.width = ((idx + 1) / pages.length * 100) + '%'; return; }
   const st = songTime();
-  if (n && !n.title && n.s != null && st >= n.s) { go(idx + 1); return tick(); }
-  if (n && n.title && p.dur && st >= p.dur + 8) { running = false; go(idx + 1); return tick(); }
+  if (n && !n.title && n.s != null && st >= n.s) { go(idx + 1, following); return tick(); }      // 따라가는 기기는 스스로 넘기되 서버에는 올리지 않는다
+  if (n && n.title && p.dur && st >= p.dur + 8) { running = false; go(idx + 1, following); return tick(); }
   w.textContent = st < p.t - 1 ? '♪ ' + Math.ceil(p.t - st) : '';
   const from = p.s != null ? p.s : p.t, to = n && !n.title && n.s != null ? n.s : (p.dur || from + 20);
   bar.style.width = Math.max(0, Math.min(100, (st - from) / (to - from) * 100)) + '%';
@@ -376,7 +376,7 @@ async function listenStart(){
       hist.push(bestR); if (hist.length > 5) hist.shift();
       const med = [...hist].sort((a, b) => a - b)[hist.length >> 1];
       liveBpm = ref * med;
-      if (mode === 'listen' && running && hist.length >= 3) { const st = songTime(); rate += (med - rate) * 0.5; setSongTime(st); }
+      if (mode === 'listen' && running && !following && hist.length >= 3) { const st = songTime(); rate += (med - rate) * 0.5; setSongTime(st); }
       showRate();
     }
     src.connect(proc); proc.connect(mute); mute.connect(ctx.destination);
@@ -404,17 +404,21 @@ async function setListen(v){
    따라가는 기기는 자기 시계를 멈추고, 그 기기에서 직접 누르면 그 기기가 다시 주도한다. */
 const myId = Math.random().toString(36).slice(2, 12).padEnd(8, '0');
 let lastSeq = 0, following = false, polling = false, joined = false;
+let srvOff = null, offRtt = 1e9, offAt = 0;      // 서버 시계 − 이 기기 시계 (가장 빨리 온 응답으로 잰다)
 function pushState(soft){      // soft=true: 어느 곡인지만 알리고(드럼 화면용) 다른 가사 화면은 움직이지 않는다
   if (!armed || !$('sync').checked) return;
   fetch('/api/prompter', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: myId, idx, n: pages.length, song: pages[idx].song, st: running ? songTime() : undefined, rate, run: running, pt: pages[idx].t, ttl: !!pages[idx].title, soft: soft === true, nd: $('nodrum').checked }) })
+    body: JSON.stringify({ id: myId, idx, n: pages.length, song: pages[idx].song, st: running ? songTime() : undefined, rate, run: running, pt: pages[idx].t, ttl: !!pages[idx].title, soft: soft === true, nd: $('nodrum').checked, at: srvOff == null ? undefined : Date.now() + srvOff }) })
     .then(r => r.json()).then(s => { if (s.seq > lastSeq) lastSeq = s.seq; }).catch(() => {});
 }
 async function pollState(){
   if (!armed || !$('sync').checked || polling) return;
   polling = true;
   try {
+    const q0 = performance.now();
     const s = await (await fetch('/api/prompter', { cache: 'no-store' })).json();
+    const rtt = performance.now() - q0;
+    if (typeof s.now === 'number' && (rtt <= offRtt || q0 - offAt > 10000)) { offRtt = rtt; offAt = q0; srvOff = s.now + rtt / 2 - Date.now(); }
     if (armed && !joined) {
       joined = true;
       if (s.seq && s.now - s.seq > 60000) lastSeq = Math.max(lastSeq, s.seq);      // 오래된 기록은 따라가지 않는다
@@ -432,7 +436,17 @@ async function pollState(){
     }
     if (armed && s.seq > lastSeq) {
       lastSeq = s.seq;
-      if (s.id !== myId && !s.soft && !s.cue && s.n === pages.length && s.idx !== idx) { running = false; following = true; go(s.idx, true); tick(); }
+      // 다른 기기가 주도하면: 그 기기의 곡 시계를 그대로 받아 이 기기도 스스로 넘긴다 (장마다 통신만큼 늦지 않게)
+      if (s.id !== myId && !s.soft && !s.cue && s.n === pages.length) {
+        following = true;
+        if (s.idx !== idx) go(s.idx, true);
+        if (s.run && auto && pages[idx].t != null && typeof s.st === 'number') {
+          if (s.rate) rate = s.rate;
+          const since = Math.max(0, Math.min(90000, Date.now() + (srvOff || 0) - (s.at || s.seq)));
+          setSongTime(s.st + since / 1000 * rate);
+        } else running = false;
+        showRate(); tick();
+      }
     }
   } catch (e) {}
   polling = false;
