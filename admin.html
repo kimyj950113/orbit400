@@ -137,7 +137,7 @@ function start() {
 }
 
 function draw() {
-  stopCam();
+  restCam();
   if (tab === 'orders') {
     app.innerHTML = `<div class="stats" id="stats"></div><div id="exp"></div>
       ${false ? '' : `<form class="quick" id="qf" autocomplete="off"><div class="qh"><label for="qn">빠른 입금 확인</label><small id="qcount"></small></div>
@@ -268,8 +268,11 @@ async function onAction(e) {
 }
 
 // ---------- scanner ----------
-let stream = null, raf = 0, busy = false, detector = null;
-function stopCam() { cancelAnimationFrame(raf); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+let stream = null, raf = 0, busy = false, detector = null, camOff = 0, starting = false;
+const camLive = () => !!stream && stream.getVideoTracks().some(t => t.readyState === 'live');
+function stopCam() { cancelAnimationFrame(raf); clearTimeout(camOff); if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; }
+// 탭을 옮겨도 카메라는 켜 둔다. 켤 때마다 권한을 다시 묻는 브라우저(아이폰 크롬 등)가 있어서다. 스캔 탭을 10분 넘게 떠나 있으면 끈다.
+function restCam() { cancelAnimationFrame(raf); clearTimeout(camOff); if (stream) camOff = setTimeout(stopCam, 600000); }
 function drawScan() {
   app.innerHTML = `<div class="scan">
     <div class="cam"><video id="v" playsinline muted></video><div class="frame"></div><div class="idle" id="idle"><button class="btn" id="go" style="background:var(--yellow);color:var(--ink)">카메라 켜기</button></div></div>
@@ -277,17 +280,38 @@ function drawScan() {
     <p class="sm">관객의 티켓 QR을 네모 안에 비추면 바로 입장 처리돼요. QR이 안 찍히면 이름으로 찾아서 예매 탭에서 입장 처리하세요.</p></div>`;
   $('#go').onclick = startCam;
   $('#mf').onsubmit = e => { e.preventDefault(); q = $('#code').value.trim(); filter = 'all'; tab = 'orders'; document.querySelectorAll('#tabs button').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === 'orders')); draw(); };
+  if (camLive()) attachCam();
 }
 async function startCam() {
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
-  } catch { $('#idle').innerHTML = '<p>카메라를 쓸 수 없어요. 브라우저 설정에서 카메라 권한을 허용해 주세요.</p>'; return; }
-  const v = $('#v'); v.srcObject = stream; $('#idle').hidden = true;
-  try { await v.play(); } catch {}
-  if ('BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch { detector = null; } }
+  if (starting) return;
+  if (!camLive()) {
+    starting = true;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1280 } }, audio: false });
+    } catch {
+      starting = false; stream = null;
+      const i = $('#idle');
+      if (i) { i.innerHTML = '<div><p>카메라를 쓸 수 없어요. 브라우저 설정에서 카메라 권한을 허용해 주세요.</p><button class="btn" id="go" style="background:var(--yellow);color:var(--ink)">다시 켜기</button></div>'; $('#go').onclick = startCam; }
+      return;
+    }
+    starting = false;
+    const mine = stream;
+    mine.getVideoTracks().forEach(t => t.onended = () => { if (stream === mine && !camLive()) camLost(); });
+  }
+  attachCam();
+}
+function camLost() { stopCam(); if (tab === 'scan' && $('#idle')) drawScan(); }
+function attachCam() {
+  cancelAnimationFrame(raf); clearTimeout(camOff);
+  const v = $('#v');
+  if (!v) { restCam(); return; }
+  const mine = stream;
+  v.srcObject = mine; $('#idle').hidden = true;
+  v.play().catch(() => {});
+  if (!detector && 'BarcodeDetector' in window) { try { detector = new BarcodeDetector({ formats: ['qr_code'] }); } catch { detector = null; } }
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d', { willReadFrequently: true });
   const tick = async () => {
-    if (!stream) return;
+    if (stream !== mine || !v.isConnected) return;
     if (!busy && v.readyState >= 2) {
       let text = null;
       try {
@@ -300,10 +324,15 @@ async function startCam() {
       } catch {}
       if (text) await handleCode(text);
     }
-    raf = requestAnimationFrame(tick);
+    if (stream === mine && v.isConnected) raf = requestAnimationFrame(tick);
   };
   tick();
 }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !stream) return;
+  if (!camLive()) { camLost(); return; }
+  const v = $('#v'); if (v && v.paused) v.play().catch(() => {});
+});
 async function handleCode(text) {
   const m = String(text).match(/\/t\/([A-Za-z0-9]{12,40})/) || String(text).match(/^([A-Za-z0-9]{12,40})$/);
   if (!m) return;
