@@ -13,6 +13,7 @@ export const EXPENSES = [
   { item: '녹음비', amount: 30000, note: '믹서 라이브 녹음' },
   { item: '포스터 프린트', amount: 25300, note: '인쇄 20,000 + 배송비 5,300' },
   { item: '티켓 출력', amount: 72600, note: '120장' },
+  { item: '쓰레기봉투', amount: 6380, note: '' },
 ];
 const P = 'l1220:';
 
