@@ -14,6 +14,8 @@ export const EXPENSES = [
   { item: '포스터 프린트', amount: 25300, note: '인쇄 20,000 + 배송비 5,300' },
   { item: '티켓 출력', amount: 72600, note: '120장' },
   { item: '쓰레기봉투', amount: 6380, note: '' },
+  { item: '회식비', amount: 285600, note: '비비큐·엽떡 208,600 + 80,000 − 캐시백 3,000' },
+  { item: '술값', amount: 88000, note: '우주정거장' },
 ];
 const P = 'l1220:';
 

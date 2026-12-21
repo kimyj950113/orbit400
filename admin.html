@@ -179,6 +179,7 @@ function drawStats() {
   const extra = unmatched.reduce((a, u) => a + u.amount, 0);      // 신청 없이 들어온 입금도 받은 돈이다
   const s = [
     ['신청', `${live.length}건 · ${sum(live, o => o.qty)}명`],
+    ...(live.some(o => o.onsite) ? [['현장 예매', `${sum(live.filter(o => o.onsite), o => o.qty)}명`]] : []),
     ['입금 대기', `${sum(live.filter(o => o.status === 'pending'), o => o.qty)}명`],
     ['입금 확인', `${sum(paid, o => o.qty)}명`, true],
     ['입장', `${sum(live.filter(o => o.status === 'checked'), o => o.qty)} / ${sum(paid, o => o.qty)}명`],
@@ -195,7 +196,8 @@ function drawStats() {
 function drawList() {
   const el = $('#list'); if (!el) return;
   const qq = q.replace(/-/g, '').toLowerCase();
-  const rows = [...orders].sort((a, b) => (b.walkin ? 1 : 0) - (a.walkin ? 1 : 0)).filter(o => (filter === 'all' || o.status === filter) && (!qq || [o.name, o.depositor, o.phone, o.token].some(v => String(v || '').toLowerCase().includes(qq))));
+  const pinned = o => (o.walkin && !o.onsite ? 1 : 0);
+  const rows = [...orders].sort((a, b) => pinned(b) - pinned(a)).filter(o => (filter === 'all' || o.status === filter) && (!qq || [o.name, o.depositor, o.phone, o.token].some(v => String(v || '').toLowerCase().includes(qq))));
   // 신청 없이 입금만 한 사람: '전체'와 '입금 확인'에서 맨 위에 고정
   const pins = (filter === 'all' || filter === 'paid') ? unmatched.filter(u => !qq || u.name.toLowerCase().includes(qq)) : [];
   const pinHtml = pins.map(u => `<div class="row pin" style="--s:var(--bad)">
@@ -213,8 +215,8 @@ function drawList() {
     }[o.status];
     const ro = role !== 'admin';
     const lim = { pending: `<button class="p" data-a="confirm">입금 확인</button>`, paid: `<button class="c" data-a="checkin">입장 처리</button>` }[o.status] || '';      // 현장 스태프: 입금 확인·입장 처리만
-    return `<div class="row${o.walkin ? ' pin' : ''}" style="--s:${c}" data-t="${esc(o.token)}">
-      <div><div class="who">${o.walkin ? '<span class="tag" style="--s:var(--bad)">신청 미확인</span>' : ''}<span class="tag">${l}</span>${esc(o.name)} <small>${o.qty}명 · ${won(o.amount)}</small></div>
+    return `<div class="row${pinned(o) ? ' pin' : ''}" style="--s:${c}" data-t="${esc(o.token)}">
+      <div><div class="who">${o.onsite ? '<span class="tag" style="--s:var(--ink)">현장 예매</span>' : o.walkin ? '<span class="tag" style="--s:var(--bad)">신청 미확인</span>' : ''}<span class="tag">${l}</span>${esc(o.name)} <small>${o.qty}명 · ${won(o.amount)}</small></div>
       <div class="meta"><span>입금자 ${esc(o.depositor)}</span><span>${o.walkin ? esc(o.note || '연락처 없음') : esc(phoneFmt(o.phone))}</span><span>${o.walkin ? '입금' : '신청'} ${fmt(o.createdAt)}</span>${o.checkedInAt ? `<span>입장 ${fmt(o.checkedInAt)}</span>` : ''}${ro ? '' : `<a href="/t/${esc(o.token)}" target="_blank" rel="noopener">티켓 링크</a>`}</div></div>
       <div class="acts">${ro ? lim : acts}</div></div>`;
   }).join('');

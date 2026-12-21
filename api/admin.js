@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto';
 import { db, key, validToken, authRole, send, publicView, clientIp, PRICE, MAX_QTY, EXPENSES, UNMATCHED } from './_lib.js';
 
 // 신청 없이 입금만 한 사람(walkin)은 목록 맨 위에 고정해 보여 주려고 표시와 메모를 함께 내려 준다
-const extra = o => (o.walkin ? { walkin: true, note: o.note || '' } : {});
+// 공연 당일 현장에서 입금하고 들어온 사람(onsite)은 '현장 예매'로 표시하고 고정하지 않는다
+const extra = o => (o.walkin ? { walkin: true, note: o.note || '', ...(o.onsite ? { onsite: true } : {}) } : {});
 const adminViewFull = (o, token) => ({ ...publicView(o, token), ...extra(o), phone: o.phone });
 // 현장 스태프(1220)에게는 티켓 코드 대신 이 서버만 풀 수 있는 대리 코드를 주고 전화번호는 가린다
 const handle = t => 'h' + createHash('sha256').update(`${t}:${process.env.ADMIN_PASSWORD || ''}`).digest('hex').slice(0, 23);
