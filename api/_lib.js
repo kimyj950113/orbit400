@@ -16,6 +16,7 @@ export const EXPENSES = [
   { item: '쓰레기봉투', amount: 6380, note: '' },
   { item: '회식비', amount: 285600, note: '비비큐·엽떡 208,600 + 80,000 − 캐시백 3,000' },
   { item: '술값', amount: 88000, note: '우주정거장' },
+  { item: '일회용품', amount: 4700, note: '' },
 ];
 const P = 'l1220:';
 
