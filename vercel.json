@@ -1,10 +1,45 @@
 {
   "cleanUrls": true,
+  "redirects": [
+    {
+      "source": "/((?!admin|api/admin|closed|assets/base\\.css|assets/data\\.js|assets/favicon\\.svg).*)",
+      "destination": "/closed",
+      "permanent": false
+    }
+  ],
   "rewrites": [
-    { "source": "/t/:token", "destination": "/ticket" }
+    {
+      "source": "/t/:token",
+      "destination": "/ticket"
+    }
   ],
   "headers": [
-    { "source": "/admin", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] },
-    { "source": "/t/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/t/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/closed",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    }
   ]
 }

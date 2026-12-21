@@ -53,7 +53,8 @@ const same = (got, want) => !!want && got.length === want.length && timingSafeEq
 export function authRole(req) {
   const got = String(req.headers['x-admin-key'] || '');
   if (same(got, process.env.ADMIN_PASSWORD || '')) return 'admin';
-  if (same(got, process.env.VIEWER_PASSWORD || '')) return 'viewer';
+  // 공연이 끝나 현장 스태프 비밀번호(viewer)는 닫았다. 다시 열려면 아래 줄을 살린다.
+  // if (same(got, process.env.VIEWER_PASSWORD || '')) return 'viewer';
   return null;
 }
 export const isAdmin = req => authRole(req) === 'admin';
